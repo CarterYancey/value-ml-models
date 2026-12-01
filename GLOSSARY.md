@@ -253,6 +253,9 @@ change. The format follows Matt Pocock's `domain-modeling` skill.
 - **Starting sum** — what both legs of a backtest begin with
   (`initial_cash`). In the template of record nothing is added later
   (decision 87).
+- **Selling line** — the rank below which `hold_top_k` sells a holding
+  (`sell_top_k`); the buying line is N. "Exact line" means the two are
+  equal (decision 89). _Avoid_: band, sell threshold.
 - **Contributions** — monthly deposits into both legs (`monthly_cash`),
   an option of a backtest that is off by default (decision 91).
 - **Sell model** — an idea, not built: a second model, trained to

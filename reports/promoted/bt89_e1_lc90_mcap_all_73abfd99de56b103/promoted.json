@@ -1,0 +1,14 @@
+{
+  "name": "bt89_e1_lc90_mcap_all_73abfd99de56b103",
+  "promoted_utc": "2026-12-01T20:14:22+00:00",
+  "source_report": "reports/backtest/bt89_e1_lc90_mcap_all_73abfd99de56b103.md",
+  "run_id": "",
+  "config_hash": "",
+  "git_sha": "",
+  "dataset_version": "",
+  "config_path": "",
+  "note": "No-model bar: cap-weighted large caps, +1.2 over SPY 2005-2020 (decision 92)",
+  "files": [
+    "bt89_e1_lc90_mcap_all_73abfd99de56b103.md"
+  ]
+}

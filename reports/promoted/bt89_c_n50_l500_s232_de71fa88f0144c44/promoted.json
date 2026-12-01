@@ -1,0 +1,14 @@
+{
+  "name": "bt89_c_n50_l500_s232_de71fa88f0144c44",
+  "promoted_utc": "2026-12-01T20:14:17+00:00",
+  "source_report": "reports/backtest/bt89_c_n50_l500_s232_de71fa88f0144c44.md",
+  "run_id": "",
+  "config_hash": "",
+  "git_sha": "",
+  "dataset_version": "",
+  "config_path": "",
+  "note": "Reference at seed 232 (decision 92)",
+  "files": [
+    "bt89_c_n50_l500_s232_de71fa88f0144c44.md"
+  ]
+}

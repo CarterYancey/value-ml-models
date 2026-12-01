@@ -51,10 +51,16 @@ once done; a closed line of research gets one line at the end.
   2020 it beats SPY on CAGR and on worst drawdown, and its buys pass the
   screen rule below against the control. Its return and drawdown in 2021
   to 2026 are reported beside the rule as context. Doing well in both
-  periods remains the ideal and is said when it happens. The candidate,
-  E10 and E11 passed under the old template, which had monthly deposits;
-  they have not been run under the present one. (85.1, amending 83.1;
-  87.3.)
+  periods remains the ideal and is said when it happens. Under the
+  present template the return and drawdown clauses are passed at three
+  seeds by the candidate at selling line 10N, E10 and E11, and not by
+  the candidate at the exact line for N = 10, 20 and 30. (85.1, amending
+  83.1; 87.3, 92.1.)
+- **The reference portfolio is the candidate at N = 50 with the selling
+  line at 500**, sector cap 10 of 50. E10 at line 200 and E1 (no model)
+  stand beside it. It was chosen from 107 configurations on the years
+  it is judged on. A single start month is not evidence for a portfolio
+  of ten held for years. (89, 92.2, 92.3.)
 - **Why 2021 to 2026 does not judge, and the caveat.** The ground is the
   working assumption that those years are a bubble. It is an assumption,
   open to challenge, and every portfolio is measured on both periods for
@@ -225,10 +231,10 @@ once done; a closed line of research gets one line at the end.
   new-lab`, never from another lab branch, and archived with `vml-queue
   archive-lab --delete` once the session's results branch has merged.
   (68.)
-- **One heavy job at a time.** A `dataset_v1.5.1` backtest peaks at up
-  to 13.8 GB of the sandbox's 14 GB and runs with nothing else in
-  memory. No unattended chain of v1.5.1 backtests runs until the
-  backtest's memory use is cut. (68, 77.4.)
+- **One heavy job at a time.** A `dataset_v1.5.1` backtest peaks at
+  4.4 to 5.9 GB with its refits cached and 10 GB without (13.8 GB
+  before 2026-12-01). It runs with nothing else heavy in memory.
+  Unattended chains are allowed: 107 ran. (68, 77.4, 89.)
 
 ## Open actions
 
@@ -236,28 +242,23 @@ One-time actions that are decided and not yet done. Each is removed
 when done. The order of work and the first concrete step of each are
 in [next-steps.md](next-steps.md).
 
-- Run the control, E1 (no model), E10 and E11 under the template of
-  decision 87, and restate which of them pass the portfolio rule. (87.4.)
-- Run E11 on `dataset_v1.5.1` at three seeds, then produce its pick
-  list beside the candidate's. (83.3.)
+- Produce E11's pick list beside the candidate's, if Carter still wants
+  it after decision 92. (83.3.)
 - Write the decision for a valuation floor tight enough to hold cash,
   with predictions, then run it. (85.2.)
 - Write the decision for the region search, with the regions and the
   predictions, then run it. (85.3.)
 - Write the decisions for the deep-value experiments. (83.5.)
-- Cut the backtest's memory use. (77.4; TODO.md.)
 - Finish the backtest realism audit: a cost model by size and era,
   taxes, market impact. None blocks current work. (83.2; TODO.md.)
 
 ## Waiting on Carter
 
-- **A wider line for selling than for buying** (87). Holding exactly the
-  top ten replaces about seven of ten stocks every quarter: 28
-  replacements a year, about 2% of the portfolio a year in costs, with
-  a stock held about four months against a three-year label. Is the sale
-  to wait until a holding has fallen further, say outside the top 30?
-  The first run under the new template measures the cost; nothing is
-  changed before Carter answers.
+- **Which line and N the paper portfolios follow** (92.4). Carter
+  approved a wider selling line and the 2021-01-01 cutoff (89). Paper
+  portfolios A and C still follow the exact top ten, which trails SPY by
+  2.6 points a year on 2005 to 2020. The proposal is the reference,
+  N = 50 and line 500, for both, starting with the next list.
 - **The F50 portfolio** (71.1). Whether the portfolio of fallen stocks
   runs beside the candidate. It beat SPY before 2021 at three seeds by
   0.3 to 0.6 points of CAGR, with a drawdown of −58%, and is far behind

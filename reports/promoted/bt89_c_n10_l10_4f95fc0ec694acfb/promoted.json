@@ -1,0 +1,14 @@
+{
+  "name": "bt89_c_n10_l10_4f95fc0ec694acfb",
+  "promoted_utc": "2026-12-01T20:14:13+00:00",
+  "source_report": "reports/backtest/bt89_c_n10_l10_4f95fc0ec694acfb.md",
+  "run_id": "",
+  "config_hash": "",
+  "git_sha": "",
+  "dataset_version": "",
+  "config_path": "",
+  "note": "Exact top ten: behind SPY at 3 seeds over 2005-2020 (decision 92)",
+  "files": [
+    "bt89_c_n10_l10_4f95fc0ec694acfb.md"
+  ]
+}

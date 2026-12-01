@@ -82,7 +82,7 @@ The sandbox these sessions run in has 24 cores, 14 GB of memory, no
 swap and a 20 GB disk. That fits one heavy job at a time. About 5 GB of
 it is the dataset frame, which is loaded before any model is fitted. A
 16-fold forest run peaks at about 6.5 GB, and a backtest on
-`dataset_v1.5.1` at up to 13.8 GB. A larger sandbox would let two jobs
+`dataset_v1.5.1` at 4.4 to 5.9 GB, 10 GB without cached refits. A larger sandbox would let two jobs
 run at once; the queue runs one either way.
 
 ## 4. Starting a session

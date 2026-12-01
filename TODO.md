@@ -18,12 +18,6 @@ The old file, with every completed item and the session-by-session
 
 ## Backtest engine
 
-- [ ] **Cut a backtest's memory use** (decision 77.4). A backtest on
-      `dataset_v1.5.1` peaks at 12.4 to 13.8 GB of the sandbox's 14 GB,
-      because it loads every feature column of the dataset where the
-      bundles' own columns would do. Until this is fixed, a v1.5.1
-      backtest runs with nothing else in memory, and no unattended chain
-      of them runs.
 - [ ] Sell at the label's horizon (sell each buy three years after it
       was bought), as a `Strategy`.
 - [ ] Buy quarterly instead of monthly.

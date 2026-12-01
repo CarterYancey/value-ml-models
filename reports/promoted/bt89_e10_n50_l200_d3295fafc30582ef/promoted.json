@@ -1,0 +1,14 @@
+{
+  "name": "bt89_e10_n50_l200_d3295fafc30582ef",
+  "promoted_utc": "2026-12-01T20:14:20+00:00",
+  "source_report": "reports/backtest/bt89_e10_n50_l200_d3295fafc30582ef.md",
+  "run_id": "",
+  "config_hash": "",
+  "git_sha": "",
+  "dataset_version": "",
+  "config_path": "",
+  "note": "E10 line 200: +2.4 over SPY 2005-2020 at 3 seeds, drawdown -33% (decision 92)",
+  "files": [
+    "bt89_e10_n50_l200_d3295fafc30582ef.md"
+  ]
+}
