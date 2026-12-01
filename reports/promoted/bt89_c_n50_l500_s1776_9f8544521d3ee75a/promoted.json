@@ -1,0 +1,14 @@
+{
+  "name": "bt89_c_n50_l500_s1776_9f8544521d3ee75a",
+  "promoted_utc": "2026-12-01T20:14:18+00:00",
+  "source_report": "reports/backtest/bt89_c_n50_l500_s1776_9f8544521d3ee75a.md",
+  "run_id": "",
+  "config_hash": "",
+  "git_sha": "",
+  "dataset_version": "",
+  "config_path": "",
+  "note": "Reference at seed 1776 (decision 92)",
+  "files": [
+    "bt89_c_n50_l500_s1776_9f8544521d3ee75a.md"
+  ]
+}

@@ -317,3 +317,78 @@ fractional shares, flat and growing deposits, delistings) the engine
 before decision 87 and this one give identical values, trades, returns
 and schedule tables, to the last bit. No recorded run has been repeated
 on real data.
+
+### 92. Step 0 read: which portfolios pass, what is carried, and two corrections
+
+*What happened (2026-12-01).* The 77 runs of decision 90 completed, 107
+of 107 in all. Tables: [the note](2026-12-01-reference-portfolios.md).
+
+*Corrections to decision 90.* (1) It said C at N = 10, line 600 earned
+five points more than any other C arm. The next arm then was N = 50,
+line 500: the gap is 3.7 points (16.97% against 13.25%). (2) It said all
+1,342 buys of the old v1.5.1 run to 2020 were in the new book on the
+same dates. Only the 148 dates on which the new run traded were
+compared, of the old run's 192 buy dates; the others are unchecked. The
+replay of the final value to the cent stands.
+
+*The predictions of 89.6.* (a), (b), (c), (g), (h) held. (d) half: C
+rose to 3N, but turnover at N = 10 fell from 277% to 180%, not by half,
+and the gain did not end at 10N. (e) half: shallower drawdowns at the
+exact line, and the lead grew with N. (f) missed narrowly (E1 +1.2).
+
+*The predictions of 90.4.* (a) held for E10 and E11 (0.04 to 0.61);
+missed for two of three C arms at N = 10, whose seeds differ by less
+than predicted (1.06, 0.78, 0.62). (b) held: C at N = 10, line 600
+ranges over 6.35 points by start month and its mean excess is +4.0, not
++7.6. (c) held: C at N = 50, line 500 ranges over 0.77 and leads SPY at
+every start by 3.5 or more; the rival failed. (d) held: the limit is
++1.4 against +3.8 at N = 50, and +4.2 against +0.7 at N = 10 on 16
+stocks. (e) held: +1.13 to +1.20.
+
+*Measured.* Against SPY over 2005 to 2020 at three seeds: C at the exact
+line is behind at N = 10 (-2.6 points a year) and 20 (-1.3), level at 30
+and ahead at 50 (+1.5). At line 10N it is +1.0, +3.0, +2.7 and +4.0. The
+means over start months at 10N are +0.1, +1.9, +2.5 and +4.0. E10 at
+line 200 is +2.4 (seeds) and +2.0 (starts), with the shallowest drawdown
+(-33%, -40% from the 2006 start). **From 2021 every model arm trails
+SPY**: by 7.0 points a year for C at N = 50, line 500 and by 0.8 for E11
+at N = 25, line 50; E1, with no model, by 0.4.
+
+*Hypotheses, not shown.* The ranking pays at its training horizon, so
+selling on a fresh list gives the gain up and pays costs to do it. A
+larger N removes the luck of the starting list. The limit being worse
+than line 500 at N = 50 says that the sale adds something there; it is
+one seed and one start.
+
+*Decided:*
+
+1. **The return and drawdown clauses of the portfolio rule** are passed
+   at all three seeds by C at 10N for all four N, at line 600 (N = 10)
+   and at N = 50 exact; by E10 at both lines; and by E11 at all four
+   settings. C at the exact line fails at N = 10 and 20 and at N = 30
+   (one seed of three ahead). The screen clause is taken from the
+   control's record (89.4) and was not re-measured for E10 and E11.
+   C at N = 10, line 100 is then behind SPY at three of five starts and
+   is not carried.
+2. **Carried as the reference: C at N = 50, line 500.** Of the
+   arms run at three seeds and five starts whose start range is under
+   one point it has the largest mean; it is ahead in both halves at
+   every seed and has no dominant stock. (Halves were not computed for
+   every arm.) It was
+   chosen from 107 configurations on the years it is judged on, so its
+   +4.0 is selection-biased. E10 at line 200 is carried beside it as the
+   lower-drawdown arm, and E1 as the no-model bar. Line 600 at N = 20,
+   30 and 50 is as good or better at one seed and one start (+5.2, +4.8,
+   +4.3); it was run as a limit test and is not carried.
+3. **C at N = 10, line 600 is not carried**: the start month alone moves
+   it by 6.35 points.
+4. **The paper portfolios are put to Carter, not changed.** A and C hold
+   the exact top ten, the arm that trails SPY by 2.6 points a year on
+   2005 to 2020.
+
+*Reproduced with the code of decision 91, on real data:*
+`bt_nonloser_mom_roc_top10_cap2_rankfloor_v151` (deposits,
+`buy_and_hold`, 1,812 trades; every equity column identical) and
+`bt89_c_n10_l10` (1,862 trades; identical, the index to 1e-14). Written
+to a scratch store, so no ledger row was added. *Not done:* no holdout
+look, no deployment.

@@ -14,6 +14,13 @@ read** stub; a correction is a new entry that names the old one.
 
 <!-- entries -->
 
+### 2026-12-01 · the reference portfolios under the one-sum template (decisions 89, 90, 92)
+git `beb96f6` · [note](notes/2026-12-01-reference-portfolios.md)
+- **Did:** 107 backtests on dataset_v1.5.1, all completed: 10,000 once, SPY bought once, 2005-01 to 2026-08-21, N and the selling line varied for the candidate (C), E10 and E11, baselines beside them; then forest seeds 232 and 1776, four more start months, and the limit that never sells by rank.
+- **Got:** Over 2005 to 2020, excess over SPY (9.41% a year, drawdown -52.9%), means at three seeds: C exact line at N = 10/20/30/50: -2.6/-1.3/-0.0/+1.5; at line 10N: +1.0/+3.0/+2.7/+4.0; E10 at line 200 +2.4 (drawdown -33%); E11 +0.5 to +2.1; E1 +1.2. Start months move C N = 10 line 600 by 6.35 points and C N = 50 line 500 by 0.77. From 2021 no model portfolio beats SPY (C N = 50 line 500 trails by 7.0, E11 N = 25 line 50 by 0.8).
+- **Concluded:** Predictions: 89.6 a, b, c, g, h held, d and e half, f missed narrowly; 90.4 b, c, d, e held, a held for E10 and E11 and missed for C N = 10. The reference is C at N = 50, line 500; its lead is selection-biased (best of 107 on the years it is judged on). Two errors in decision 90 are corrected in 92: the 5-point gap is 3.7, and the 1,342 buys were matched on 148 of 192 dates only. The restored old-template code reproduces an old run on real data exactly.
+- **Next:** Carter chooses N and line for the paper portfolios. Then next-steps step 1: which ranking earns the lead.
+
 ### 2026-11-26 · E11 at three seeds and with the rank sell discipline (decision 82)
 git `971046a` · [note](notes/2026-11-27-why-not-the-market.md)
 - **Did:** Carter approved decision 81's first next step. Five backtests on dataset_v1.4.1: E11 (the candidate's blend choosing the top 50 top-decile large caps with an earnings yield of 5% or more, cap-weighted, held to the horizon) with the forest refit at seeds 232 and 1776, and E11 with the candidate's rank sell discipline (sold once outside the top 20% of the month's candidates) at seeds 23, 232 and 1776. Predictions in decision 82.3 and in the configs.

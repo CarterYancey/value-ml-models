@@ -33,53 +33,25 @@ open questions (decision 88).
 
 ## The order of work
 
-### 0. The reference portfolios under the new template
-
-Nothing has been run under the new template. Run these first, because
-every later portfolio is read against them.
-
-- First write a decision with the predictions. Two are already written:
-  about 28 names a year leave the candidate's list, and costs take about
-  2.0% of the portfolio a year (decision 87). The rival is that the
-  quarterly refresh of the picks earns more than it costs.
-- Copy the configs of the control (the candidate on `dataset_v1.5.1`),
-  E1 (cap-weighted large caps, no model) and E10 under new names. E11 is
-  step 1. Run them one at a time.
-- Read the report's "By period" table, the turnover line, the costs and
-  `vs_peers`. Then restate in findings.md and decisions.md which of them
-  pass the portfolio rule.
-- If turnover is what hurts, do not tune the selling line: put the
-  measurement to Carter with the question in decisions.md.
+Step 0, the reference portfolios, is done (decision 92,
+[tables](notes/2026-12-01-reference-portfolios.md)). New portfolios are
+read against the candidate at N = 50, line 500 (`bt89_c_n50_l500`), E10
+at line 200 and E1, at three seeds and several start months.
 
 The three remedies of decision 81 lead, in the order of the evidence
 behind them (decision 85.2).
 
-### 1. E11 on `dataset_v1.5.1` at three seeds, then its pick list
+### 1. Test the reference on something that did not choose it
 
-E11 is the candidate's ranking choosing the 50 highest-ranked large caps
-with an earnings yield of 5% or more, weighted by market capitalization.
-It holds at three seeds on `dataset_v1.4.1`; the step is to show it on
-the dataset of record and then give it a paper-trading list beside the
-candidate's (decision 83.3).
+The reference was picked from 107 configurations on 2005 to 2020. First
+write a decision with predictions. Two readings that need no new model:
+the same N and line on the single rankings (forest, momentum, return on
+capital), to see which part earns the lead; and the trades by holding
+period, to test the hypothesis that the ranking pays at its horizon.
 
-- The forest bundle at seed 23 exists on v1.5.1
-  (`forest_nonloser_dd30_3y_v151`), and so do the two factor legs.
-  Train the forest bundles at seeds 232 and 1776 on v1.5.1 with
-  `vml-run`.
-- Run the three E11 backtests one at a time. A v1.5.1 backtest peaks at
-  up to 13.8 GB of the sandbox's 14 GB, so nothing else may run beside
-  it.
-- Write the predictions in the configs first. Under the old template,
-  on v1.4.1, E11 earned 12.1% to 12.3% time-weighted, with a worst
-  drawdown of −37%. Those figures are not a bar for this run.
-- Then produce E11's list with `vml-predict --weighting marketcap` and
-  E11's filters. A dry run of that list exists on the archived lab
-  branch, in `predictions/inference_2026-11-20__e11_blend_mcap_top50_ey5.csv`
-  and its sidecar. It chose 50 of the 120 large caps with an earnings
-  yield of 5% or more; energy held 39% of the weight and technology 26%,
-  and MU and XOM about 12.5% each. On that day the valuation floor did
-  most of the choosing. Before anything is traded on the list, compare
-  it with what the backtest held in 2025 and 2026.
+E11 was run at three seeds in step 0: it leads SPY by 0.5 to 2.1 points
+over 2005 to 2020, and its N = 25 form is concentrated. Its list is
+produced only if Carter still wants it.
 
 ### 2. A valuation floor tight enough to hold cash
 
@@ -141,15 +113,13 @@ own decision and predictions first.
   the v1.4.1 bundles on 2026-11-24. The v1.5.1 build gives the same
   forest, so nothing is refit. Portfolio C, the list with the forest
   trained before 2021, is made each month beside it (decision 88.2).
-- **The backtest's memory use** (TODO.md, first item) is worth fixing
-  before any unattended chain of v1.5.1 backtests.
 
 ## Waiting on Carter
 
 Listed with their reasons in [decisions.md](decisions.md), "Waiting on
 Carter":
 
-- a selling line wider than the buying line (decision 87), after step 0;
+- which N and selling line the paper portfolios follow (decision 92.4);
 - the F50 portfolio (decision 71.1);
 - forwarding the upstream requests, the Foamex price check first
   (decision 73.1; TODO.md, "Upstream requests");

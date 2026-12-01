@@ -34,15 +34,14 @@ work uses `dataset_v1.5.1`. The candidate's record is on
 Every v1.4 number in notes written before 2026-11-24 belongs to a build
 that no longer exists and is context only.
 
-**Every portfolio figure in this file comes from the old backtest
-template**: monthly deposits, holdings sold only under a sell
-discipline, a money-weighted CAGR. Decision 87 replaced it with one starting sum and a
-portfolio that holds the month's top N. Nothing has been run under the
-new template yet, so no figure below may be compared with a new run.
-The per-buy figures (the lead over same-size peers, the share of losers)
-do not depend on the deposits, but an old report counts a stock once a
-month for as long as it stayed in the list, and a new one counts it once
-when it enters. Those are not compared either.
+**Two backtest templates appear below.** The present one (decision 87)
+invests one sum and holds the month's top N; its figures are in "Where
+the project stands" and conclusion 16. Every other portfolio figure is
+from the old template: monthly deposits, holdings sold only under a sell
+discipline, a money-weighted CAGR. The two are never compared. The
+per-buy figures do not depend on the deposits, but an old report counts
+a stock once a month for as long as it stayed in the list, and a new one
+once when it enters, so those are not compared either.
 
 ## Where the project stands
 
@@ -57,19 +56,28 @@ stocks, and the model has no input that tells it what kind of market it
 is in (decision 81,
 [why not the market](notes/2026-11-27-why-not-the-market.md)).
 
-The best portfolio on record, E11, puts the model's skill inside the
-index's own structure. It takes the candidate's ranking, chooses the 50
-highest-ranked large caps with an earnings yield of 5% or more, and
-weights them by market capitalization. At three seeds on
-`dataset_v1.4.1` it earned 12.1% to 12.3% a year time-weighted against
-SPY's 10.9%, with a worst drawdown of −37% against −53% and a beta of
-0.77. It has not yet run on `dataset_v1.5.1`.
+**Under the present template** (10,000 once, `dataset_v1.5.1`, 107
+configurations on 2005 to 2020, decision 92,
+[tables](notes/2026-12-01-reference-portfolios.md)), against SPY's 9.4%
+a year and -53% drawdown:
 
-Under the portfolio rule of decision 85.1 as it then read (beat SPY
-over 2005 to 2020 on time-weighted return and worst drawdown, with buys
-that pass the screen rule), the candidate, E10 and E11 all passed.
-Whether they pass under the template of decision 87 is open. None is shown to
-beat SPY over the whole window to 2026.
+- The candidate sold exactly when it leaves the top ten earned 6.3% to
+  7.4% over three seeds, below SPY. Its list has the skill; the exact
+  selling line sells it before it pays (a hypothesis).
+- The candidate at N = 50 with the selling line at 500 earned 13.2% to
+  13.6% over three seeds and led SPY by 3.5 to 4.3 points at five start
+  months, in both halves, with a drawdown of -40% to -41%. This is the
+  reference.
+- E10 at line 200 led by 2.1 to 2.5 points at three seeds with a
+  drawdown of -33%; nearly all of the lead is from 2005 to 2012. E1, the
+  large caps with no model, led by 1.2.
+- **From 2021 no portfolio with a model beats SPY** (15.4% a year). The
+  reference trails by 7.0 points a year; E11 at N = 25, line 50 by 0.8,
+  with up to 46% of the money in one stock; E1 by 0.4.
+
+Whether the reference's lead is skill or selection from 107 trials on
+the same years is not settled by seeds and start months, which share
+the period.
 
 ## The portfolios of record
 
@@ -191,6 +199,14 @@ count needs restating before it is cited.
     portfolio that holds exactly the top ten therefore keeps a stock for
     about four months (decision 87, recorded picks, no return read).
 
+16. **The selling line matters more than the seed** (decision 92). At
+    three seeds the candidate's CAGR over 2005 to 2020 rises with the
+    line from N to 10N by 2.5 to 4.3 points at every N. Seeds move a
+    portfolio by 0.04 to 1.6 points. At N = 10 and line 600 the start
+    month moves it by 6.35: ten holdings kept for years are a bet on
+    three of them. At N = 50 a portfolio that never sells by rank earns
+    2.4 points less than line 500 (one seed, one start).
+
 ## Closed lines of research
 
 Each line was closed on the evidence named(from dated decisions). Reopening one needs a new
@@ -252,7 +268,7 @@ row says otherwise. Closed lines are listed above.
 | Cell C, "not a loser" | 62 | the control: p@20 0.75, lead +0.029, losers 0.17; no arm ahead on both outcomes | **the candidate's forest stands** |
 | Cell C, `dataset_v1.4.1`, all rows | 3 legs and the seeds of decision 57 | PR-AUC 0.585, p@20 0.75 against a base rate of 0.39 | **the candidate's forest** |
 | Cell C on `dataset_v1.4` (retired build) | 96; 38 in the floor; 14 in large caps | p@20 0.79 against 0.39 | holdout look 1 of 1: p@20 0.65 |
-| Portfolio structure: cap-weighted books and valuation floors (`dataset_v1.4.1`) | the 12 backtests of decision 81 and the 5 of decision 82 | E11 at three seeds: 12.1% to 12.3% time-weighted, drawdown −37% | **open: E11 on v1.5.1 next** |
+| Portfolio structure: cap-weighted books and valuation floors (`dataset_v1.4.1`) | the 12 backtests of decision 81 and the 5 of decision 82 | E11 at three seeds: 12.1% to 12.3% time-weighted, drawdown −37% | **superseded by decision 92's runs, present template** |
 | "Doubled without a crash" | 22 | old ranks: lead +0.110, losers 0.38; a reversal forest among stocks that lose | closed |
 | "A real gain without a crash"; "a run-up of 75%"; CAGR of 20% or a drawdown no deeper than SPY's; the five full-path labels | 5 to 18 each | lead at most the control's; learned as volatility | closed |
 | Cell C inside the rare region (folds 2008 to 2020); "earned 20% a year" by quantile regression | 3; 6 | lead over in-region peers +0.040, losers 0.33; lead at most +0.025, losers 0.48 to 0.61 | one region closed; the search is open (85.3) |
