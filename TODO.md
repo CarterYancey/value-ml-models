@@ -36,6 +36,26 @@ The old file, with every completed item and the session-by-session
       the valuation floor of next-steps step 2, because without a cap a
       thin list takes the whole portfolio and no cash is held. It must
       say whether a holding that grows past the cap is trimmed.
+- [ ] **A sell model** (Carter's idea, decision 91.4): a `Strategy` in
+      which a second bundle triggers sales. At each rebalance a holding
+      that ranks in the top K of a bankruptcy or crash model is sold,
+      even when it is in the top N of the buying model. To settle in the
+      decision that builds it: whether the top K is taken over all
+      stocks, the investable ones or the holdings; whether K is a count
+      or a share; whether a stock the sell model flags may be bought or
+      rebought (it must be barred, or the buying model rebuys it the
+      same month); whether the place is refilled or held as cash; and
+      whether it replaces the selling line (`sell_top_k`) or stands
+      beside it, which are separate arms. The engine needs a second set
+      of bundles with its own scores, walk-forward and refit exactly
+      like the buying ones; `sell_below_criteria` with `[sell]
+      min_scores` is the nearest existing piece, but reads the buying
+      bundles and a fixed score, not a rank. A crash label can be a
+      label expression (a deep drawdown inside the horizon). A
+      bankruptcy label is probably an upstream request:
+      `delisted_in_window_{H}` is a text column holding the reason, and
+      a delisting is often an acquisition. The control is the
+      same portfolio sold by its selling line.
 - [ ] Other strategies behind the `Strategy` interface: a periodic full
       rebalance, stop-loss and trailing-stop sells, partial trimming.
 - [ ] Realism, the part of the first audit not yet built (decisions 83.2

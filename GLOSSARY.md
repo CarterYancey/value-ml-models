@@ -81,7 +81,7 @@ change. The format follows Matt Pocock's `domain-modeling` skill.
   floor. Together with F50 and W40 they form the grid of decision 70.
 - **The 2020 window** — a backtest window with buys from 2006 to 2020
   and the account valued on 2020-12-31, SPY on the same deposits
-  (contributions existed until decision 87). The
+  (the template until decision 87). The
   fallen-stock program's comparison window from decision 70, chosen
   because Carter's working assumption is that the market since 2021 is
   a bubble. The same buys valued at the end of 2023 are "the 2023
@@ -213,8 +213,11 @@ change. The format follows Matt Pocock's `domain-modeling` skill.
 - **Decision** — a numbered entry in the decision log that records a
   choice, who made it, and why. Decisions 1 to 72 are in
   [the log of 2026-09-29](docs/notes/2026-09-29-decisions.md), which
-  is closed and not edited again; decision 73 onward are in
-  [the log of 2026-11-26](docs/notes/2026-11-26-decisions.md).
+  is closed and not edited again; decisions 73 to 86 in
+  [the log of 2026-11-26](docs/notes/2026-11-26-decisions.md), and
+  decision 87 onward in
+  [the log of 2026-12-01](docs/notes/2026-12-01-decisions.md) and the
+  files of later days.
   [docs/decisions.md](docs/decisions.md) lists the decisions still in
   force.
   "Decision 36" is Carter's direction of 2026-10-01.
@@ -248,8 +251,14 @@ change. The format follows Matt Pocock's `domain-modeling` skill.
 ## Backtests
 
 - **Starting sum** — what both legs of a backtest begin with
-  (`initial_cash`). Nothing is added later (decision 87). _Avoid_:
-  deposits, contributions, which the backtest no longer has.
+  (`initial_cash`). In the template of record nothing is added later
+  (decision 87).
+- **Contributions** — monthly deposits into both legs (`monthly_cash`),
+  an option of a backtest that is off by default (decision 91).
+- **Sell model** — an idea, not built: a second model, trained to
+  predict bankruptcies or crashes, that sells a holding ranked in its
+  top K even when the buying model still ranks it in the top N (decision
+  91.4). _Avoid_: exit model, stop-loss.
 - **Hold the top N** — the backtest's strategy, `hold_top_k`: a holding
   is sold when it leaves the month's top N and not before, the cash buys
   the new picks, and what stays is neither sold nor trimmed (decision
@@ -269,7 +278,8 @@ change. The format follows Matt Pocock's `domain-modeling` skill.
   template. TWR (`twr_cagr`) is the time-weighted return, the growth of
   one unit held from the first day. MWR (`mwr_annualized`) is the
   money-weighted return of the deposits (XIRR), which those reports call
-  `cagr`. Neither exists after decision 87.
+  `cagr`. A run with contributions still logs both; a run without them
+  has one return, `cagr`.
 - **Worst drawdown** — the largest fall from a peak to a later low in
   the portfolio's value over the run. _Avoid_: max drawdown, which
   names the label column `fwd_3y_max_drawdown_from_entry`.

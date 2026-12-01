@@ -1,6 +1,8 @@
 """Backtest config schema: required explicitness (costs, investability),
 validation, and identity hashing."""
 
+from pathlib import Path
+
 import pytest
 
 from harness.errors import ConfigError
@@ -153,18 +155,48 @@ def test_group_cap_changes_the_hash_only_when_set():
     assert other.config_hash != capped.config_hash
 
 
-def test_contributions_and_buy_and_hold_are_refused():
-    """Decision 87: a config for the old engine is refused by name, never
-    run as something else."""
-    for raw in (
-        _raw(portfolio={"monthly_cash": 1000.0}),
-        _raw(window={"deposit_growth_per_year": 0.03}),
-        _raw(portfolio={"strategy": "buy_and_hold"}),
+def test_contributions_are_an_option_off_by_default():
+    """Decision 91: deposits and buy_and_hold stay available, and neither
+    kind of config changes its hash because the other kind exists."""
+    base = BacktestConfig.from_dict(_raw())
+    assert base.monthly_cash == 0.0 and base.initial_cash > 0
+    zero = BacktestConfig.from_dict(_raw(portfolio={"monthly_cash": 0}))
+    assert zero.config_hash == base.config_hash
+    assert "monthly_cash" not in base._canonical_payload()
+
+    # a config from before decision 87 starts with nothing
+    old = BacktestConfig.from_dict(
+        _raw(portfolio={"monthly_cash": 1000.0, "strategy": "buy_and_hold"})
+    )
+    assert (old.monthly_cash, old.initial_cash) == (1000.0, 0.0)
+    assert "initial_cash" not in old._canonical_payload()
+    both = BacktestConfig.from_dict(
+        _raw(portfolio={"monthly_cash": 1000.0, "initial_cash": 5000.0})
+    )
+    assert (both.monthly_cash, both.initial_cash) == (1000.0, 5000.0)
+    growing = BacktestConfig.from_dict(
+        _raw(portfolio={"monthly_cash": 1000.0, "strategy": "buy_and_hold"},
+             window={"deposit_growth_per_year": 0.03})
+    )
+    assert growing.config_hash != old.config_hash
+
+
+def test_a_run_needs_money_and_no_negative_deposit():
+    for portfolio in (
+        {"initial_cash": 0}, {"initial_cash": 0, "monthly_cash": 0},
+        {"initial_cash": -1, "monthly_cash": 10}, {"monthly_cash": -5},
     ):
-        with pytest.raises(ConfigError, match="decision 87"):
-            BacktestConfig.from_dict(raw)
-    with pytest.raises(ConfigError, match="initial_cash"):
-        BacktestConfig.from_dict(_raw(portfolio={"initial_cash": 0}))
+        with pytest.raises(ConfigError, match="_cash"):
+            BacktestConfig.from_dict(_raw(portfolio=portfolio))
+
+
+def test_every_tracked_portfolio_config_loads():
+    """A config that ran under an earlier template stays runnable."""
+    root = Path(__file__).resolve().parents[1]
+    tracked = sorted((root / "experiments" / "portfolios").glob("*.toml"))
+    assert tracked
+    for path in tracked:
+        BacktestConfig.from_file(path)
 
 
 def test_benchmark_expense_hashes_only_when_set():

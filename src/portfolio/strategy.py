@@ -104,9 +104,9 @@ def pick_weights(picks: pd.DataFrame, weighting: str) -> np.ndarray | None:
 
 class BuyAndHoldTopK:
     """Invest all available cash across the date's top-K picks by weight
-    and never sell. Alone it is the benchmark leg (one asset, bought
-    once); as a portfolio it would hold the first month's picks for the
-    whole run, so it is not a strategy a config can name (decision 87).
+    and never sell. It is the benchmark leg (one asset), and a portfolio
+    meant for a config with deposits: from a starting sum alone it buys
+    the first month's picks, then only with delisting proceeds.
     `max_per_group` caps how many of one date's picks share a group
     (`capped_top_k`)."""
 
@@ -275,6 +275,7 @@ class SellBelowCriteria(BuyAndHoldTopK):
 
 
 STRATEGIES = {
+    "buy_and_hold": BuyAndHoldTopK,
     "hold_top_k": HoldTopK,
     "sell_below_criteria": SellBelowCriteria,
 }

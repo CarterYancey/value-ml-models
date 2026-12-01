@@ -20,6 +20,8 @@ in [GLOSSARY.md](../GLOSSARY.md).
   shrinks to one row of the table "Lines of research" or "Closed lines 
   of research".
 - **It changes when a conclusion changes**, not when a sweep ends.
+- **"Where the project stands" has no date.** It is always current; the
+  dates of the decisions, notes and commits say when it last changed.
 
 **How to read the numbers.** Unless a line says otherwise, a number is
 an average over the 16 walk-forward test years, 2005 to 2020, as
@@ -34,7 +36,7 @@ that no longer exists and is context only.
 
 **Every portfolio figure in this file comes from the old backtest
 template**: monthly deposits, holdings sold only under a sell
-discipline, a money-weighted CAGR. Decision 87 (2026-12-01) replaced it with one starting sum and a
+discipline, a money-weighted CAGR. Decision 87 replaced it with one starting sum and a
 portfolio that holds the month's top N. Nothing has been run under the
 new template yet, so no figure below may be compared with a new run.
 The per-buy figures (the lead over same-size peers, the share of losers)
@@ -42,7 +44,7 @@ do not depend on the deposits, but an old report counts a stock once a
 month for as long as it stayed in the list, and a new one counts it once
 when it enters. Those are not compared either.
 
-## Where the project stands (2026-11-27, old template)
+## Where the project stands
 
 The project has not failed to find skill. It has built a low-beta,
 equal-weighted portfolio of calm, profitable, mostly large stocks,

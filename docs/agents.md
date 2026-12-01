@@ -53,12 +53,17 @@ other. If an entry needs a table, put the table in a note and link it.
 
 ### The decision log
 
-Decisions are numbered in one sequence across files. Append each new
-decision to the newest `docs/notes/*-decisions.md` file. When that file
-passes about 1,500 lines, start a new one named after the day it
-starts, add a closing line to the old one that names the new file, and
-continue the numbering. A closed log file is never edited again; a
-correction is a new decision that names the old one.
+Decisions are numbered in one sequence across files. **A decision goes
+in `docs/notes/<date>-decisions.md`, where `<date>` is the day it is
+made.** Check today's date first. If there is no file of that date,
+start one, continue the numbering, add a closing line to the previous
+file that names it, and add it to the lists in decisions.md and
+GLOSSARY.md. Never append today's decision to an earlier day's file,
+even when that file is the newest one, is short or is still the one this
+session has been reading. (On 2026-12-01 an agent did, and Carter had
+the entries moved: decision 91.3. A session that runs past midnight
+changes file.) An earlier day's file is never edited again except for
+its closing line; a correction is a new decision that names the old one.
 
 ### decisions.md
 
@@ -85,7 +90,9 @@ same commit as the decision log:
 
 findings.md says what the project knows and where it stands. It holds
 conclusions, not plans. Its own opening section states the rules for
-what belongs in it.
+what belongs in it. "Where the project stands" carries no date: it is
+always current, and the dates of the decisions, notes and commits say
+when it changed.
 
 ### next-steps.md
 
