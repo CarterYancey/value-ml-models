@@ -1542,3 +1542,63 @@ answered by decision 87.
 *Still with Carter:* the F50 portfolio (71.1), the upstream requests,
 the two rules for other model families (36), and the wider selling line
 of decision 87.
+
+### 89. The reference portfolios under the new template: the grid, how it is read, and the predictions
+
+*What happened (2026-12-01).* Carter read decisions 87 and 88 and said:
+a wider selling line is a good idea; 2021-01-01 is the right cutoff for
+paper portfolio C; run step 0 of next-steps.md, from a starting sum of
+10,000, with freedom to try different N and selling lines; SPY is
+bought once and never sold or rebalanced.
+
+*Decided, before any run:*
+
+1. **Engine amendments.** `sell_top_k` is the selling line: a holding is
+   kept while it is among the month's first `sell_top_k` candidates (or
+   no lower than the last pick, when the sector cap pushes the picks
+   below that). It keeps one of the N places and only the places left
+   are filled. SPY is bought once in fractional shares. The default
+   starting sum is 10,000. A backtest now reads only the columns it
+   uses.
+2. **Common settings.** `dataset_v1.5.1`, `prices_v1.0`, 10,000, 35
+   basis points a side, floor `dollar_volume_3m_rank >= 0.2`, January
+   2005 to 2026-08-21, fractional shares (10,000 split over ten or fifty
+   stocks at adjusted prices cannot be filled in whole ones), forest
+   refit at each year end after 2020, seed 23. The sector cap of the
+   candidate scales with N: N/5 (2 of 10, 4 of 20, 6 of 30, 10 of 50).
+3. **The arms, 30 runs.** Baselines without a model: B1, every stock in
+   the floor, equal weights; E1, the top decile by market
+   capitalization, cap-weighted. Baselines with one ranking, N = 10:
+   momentum, return on capital, the forest, each at lines 10 and 30.
+   The candidate C: N in 10, 20, 30, 50 at lines N, 3N and 10N, and N =
+   10 at line 600 (about the top 20%, the old sell discipline). E10
+   (N = 50) at lines 50, 100, 200. E11 (N = 50) at 50, 75, 100, and N =
+   25 at 25, 50, 100.
+4. **How it is read.** Arms are compared on 2005 to 2020 only, on CAGR
+   and worst drawdown against SPY; 2021 to 2026 is printed beside it and
+   chooses nothing (85.1, and agents.md item 6). The screen part of the
+   portfolio rule is a property of the ranking, not of N or the line,
+   and stands from the control's record. The result of a line is read as
+   a trend across N, not as the best cell of a grid of 30: the best of
+   30 is selection-biased. One line per structure is carried: the one
+   with the best 2005 to 2020 CAGR averaged over the N tried.
+   Each half (2005 to 2012, 2013 to 2020) is read for it.
+5. **Then seeds.** The forest is trained at seeds 232 and 1776 on
+   `dataset_v1.5.1`. For C, E10 and E11 the exact line and the carried
+   line run at both seeds (12 runs). A difference between lines smaller
+   than the spread over seeds is not a difference.
+6. **Predictions.** (a) SPY earns 9% to 10% a year in 2005 to 2020 and
+   its worst drawdown is close to -53%. (b) C at N = 10, line 10, turns
+   over 250% to 320% a year and pays about 2% of the portfolio a year in
+   costs. (c) It earns less than SPY plus 3 points over 2005 to 2020,
+   the lead of the old template, because of (b). Rival: the fresh picks
+   earn more than they cost. (d) A wider line raises C's CAGR up to
+   about 3N and cuts turnover by more than half; at 10N the gain is
+   gone or smaller, as picks go stale. Rival: CAGR falls with every
+   widening, and the rankings decay within a quarter. (e) A larger N has
+   a shallower drawdown and a smaller lead. (f) E1 is within a point a
+   year of SPY in 2005 to 2020. (g) E10 and E11 beat SPY on both clauses
+   at every line. (h) B1 has a deeper drawdown than SPY.
+7. **A first run measures memory and time** before the chain starts. Not
+   done: no holdout look, no deployment, no promotion before the seeds
+   are read.
