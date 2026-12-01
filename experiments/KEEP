@@ -105,3 +105,10 @@ experiments/portfolios/bt_lc90_blend_mcap_top50_ey5_s1776_v141.toml
 experiments/portfolios/bt_lc90_blend_mcap_top50_ey5_sell20_s23_v141.toml
 experiments/portfolios/bt_lc90_blend_mcap_top50_ey5_sell20_s232_v141.toml
 experiments/portfolios/bt_lc90_blend_mcap_top50_ey5_sell20_s1776_v141.toml
+# Decision 92 (2026-12-01): the reference portfolios under the one-sum template; docs/notes/2026-12-01-reference-portfolios.md.
+experiments/portfolios/bt89_c_n10_l10.toml
+experiments/portfolios/bt89_c_n50_l500.toml
+experiments/portfolios/bt89_c_n50_l500_s232.toml
+experiments/portfolios/bt89_c_n50_l500_s1776.toml
+experiments/portfolios/bt89_e10_n50_l200.toml
+experiments/portfolios/bt89_e1_lc90_mcap_all.toml
