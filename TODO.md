@@ -30,8 +30,15 @@ The old file, with every completed item and the session-by-session
 - [ ] Gate one model's candidates by another model's rank inside
       `vml-backtest` (a two-stage portfolio). `vml-eval` already has
       `[[gate]]`; the backtest does not.
-- [ ] A position cap: stop adding to a holding above a set share of the
-      portfolio. Low priority; the candidate's largest holding is 8%.
+- [ ] **A position cap** (decision 87.6): no stock above a set share of
+      the portfolio (say 5%), the rest held as cash for later picks. Two
+      things need it: the confidence-based portfolio Carter wants, and
+      the valuation floor of next-steps step 2, because without a cap a
+      thin list takes the whole portfolio and no cash is held. It must
+      say whether a holding that grows past the cap is trimmed.
+- [ ] A selling line wider than the buying line in `hold_top_k` (buy the
+      top 10, sell once outside the top 30, say). Waits on Carter
+      (decision 87; docs/decisions.md).
 - [ ] Other strategies behind the `Strategy` interface: a periodic full
       rebalance, stop-loss and trailing-stop sells, partial trimming.
 - [ ] Realism, the part of the first audit not yet built (decisions 83.2

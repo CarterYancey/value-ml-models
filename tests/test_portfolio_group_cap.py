@@ -54,7 +54,7 @@ def test_cap_without_a_group_column_is_refused():
 
 
 def test_strategy_spreads_cash_over_the_capped_picks():
-    strategy = build_strategy("buy_and_hold", 3, "equal", max_per_group=1)
+    strategy = build_strategy("hold_top_k", 3, "equal", max_per_group=1)
     orders = strategy.orders(
         None, _candidates(["a", "a", "b", "c"]), 900.0, {}
     )

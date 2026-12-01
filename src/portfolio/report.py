@@ -2,8 +2,8 @@
 
 Reporting rules carried over from the evaluation harness: era-sliced
 (per-year) results always accompany pooled numbers, crash years are
-tagged inline, the benchmark comparison is computed under identical cash
-flows and accounting, and the provenance appendix cites the fold
+tagged inline, the benchmark comparison starts from the same sum under
+the same accounting, and the provenance appendix cites the fold
 definitions, every bundle's identity, and the number of backtest
 configurations tried against this dataset+prices pair.
 """
@@ -27,7 +27,7 @@ from portfolio.signals import (  # noqa: E402
     sell_filter_specs,
     sell_score_floors,
 )
-from portfolio.strategy import STRATEGIES  # noqa: E402
+from portfolio.strategy import LEFT_TOP_K, STRATEGIES, TOP_UP  # noqa: E402
 
 _DAYS_PER_YEAR = 365.25
 
@@ -35,63 +35,91 @@ _DAYS_PER_YEAR = 365.25
 # ------------------------------------------------------------------ metrics
 
 
-def xirr(cashflows: list[tuple[pd.Timestamp, float]]) -> float | None:
-    """Annualized money-weighted return of dated cashflows (deposits
-    negative, terminal value positive), by bisection on the annual rate.
-    None when undefined (no flows, no sign change)."""
-    flows = [(pd.Timestamp(d), float(a)) for d, a in cashflows if a != 0.0]
-    if len(flows) < 2:
-        return None
-    t0 = min(d for d, _ in flows)
-
-    def npv(rate: float) -> float:
-        return sum(
-            a / (1.0 + rate) ** ((d - t0).days / _DAYS_PER_YEAR)
-            for d, a in flows
-        )
-
-    lo, hi = -0.9999, 10.0
-    f_lo, f_hi = npv(lo), npv(hi)
-    if f_lo * f_hi > 0:
-        return None
-    for _ in range(200):
-        mid = (lo + hi) / 2.0
-        f_mid = npv(mid)
-        if abs(f_mid) < 1e-9:
-            return mid
-        if f_lo * f_mid <= 0:
-            hi, f_hi = mid, f_mid
-        else:
-            lo, f_lo = mid, f_mid
-    return (lo + hi) / 2.0
-
-
-def twr_cagr(monthly: pd.DataFrame) -> float | None:
-    """Annualized growth of the time-weighted index over the simulation."""
-    dated = monthly[monthly["twr_return"].notna()]
-    if dated.empty:
+def cagr(monthly: pd.DataFrame) -> float | None:
+    """Annual growth of the portfolio over the simulation: the metric of
+    record. With one starting sum and no later flows it ranks two legs
+    exactly as their final values do (decision 87)."""
+    if len(monthly) < 2:
         return None
     days = (monthly["date"].iloc[-1] - monthly["date"].iloc[0]).days
     if days <= 0:
         return None
-    index = float(monthly["twr_index"].iloc[-1])
-    if index <= 0:
+    growth = float(monthly["index"].iloc[-1] / monthly["index"].iloc[0])
+    if growth <= 0:
         return -1.0
-    return index ** (_DAYS_PER_YEAR / days) - 1.0
+    return growth ** (_DAYS_PER_YEAR / days) - 1.0
 
 
-def max_drawdown(twr_index: pd.Series) -> float:
-    """Most negative peak-to-trough drop of the TWR index (<= 0)."""
-    if twr_index.empty:
+def max_drawdown(index: pd.Series) -> float:
+    """Most negative peak-to-trough drop of the value index (<= 0)."""
+    if index.empty:
         return 0.0
-    running_max = twr_index.cummax()
-    return float((twr_index / running_max - 1.0).min())
+    return float((index / index.cummax() - 1.0).min())
+
+
+#: the last year a portfolio is judged on (decision 85.1)
+JUDGED_THROUGH = 2020
+
+
+def period_table(
+    strategy: SimulationResult, benchmark: SimulationResult
+) -> pd.DataFrame:
+    """CAGR and worst drawdown of both legs over the whole run, through
+    `JUDGED_THROUGH` and after it. The run is one continuous path: the
+    split is at the first valuation of the next January, so the second
+    period starts with whatever the first one left it holding. A period
+    the run does not reach has no row."""
+    cut = pd.Timestamp(JUDGED_THROUGH + 1, 1, 1)
+    dates = strategy.monthly["date"]
+    after = dates[dates >= cut]
+    # the boundary date closes the first period and opens the second
+    edge = after.iloc[0] if not after.empty else dates.iloc[-1]
+    if dates.iloc[0] >= cut:
+        edge = dates.iloc[0]
+    spans = [
+        ("whole", "whole run", dates.iloc[0], dates.iloc[-1]),
+        (f"to_{JUDGED_THROUGH}", f"through {JUDGED_THROUGH} (judged)",
+         dates.iloc[0], edge),
+        (f"from_{JUDGED_THROUGH + 1}",
+         f"from {JUDGED_THROUGH + 1} (context)", edge, dates.iloc[-1]),
+    ]
+    rows = []
+    for key, label, start, end in spans:
+        if start >= end:
+            continue
+        s, b = (
+            r.monthly[r.monthly["date"].between(start, end)]
+            for r in (strategy, benchmark)
+        )
+        rows.append(
+            {
+                "key": key,
+                "period": label,
+                "cagr": cagr(s),
+                "benchmark_cagr": cagr(b),
+                "drawdown": max_drawdown(s["index"]),
+                "benchmark_drawdown": max_drawdown(b["index"]),
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+def entry_buys(trades: pd.DataFrame) -> pd.DataFrame:
+    """The buys that opened a position. A top-up of a stock already held
+    is not a new selection, so the tables that read the selection leave
+    it out."""
+    if trades.empty:
+        return trades
+    buys = trades[trades["side"] == "buy"]
+    if "reason" in buys.columns:
+        buys = buys[buys["reason"] != TOP_UP]
+    return buys
 
 
 def yearly_table(
     strategy: SimulationResult, benchmark: SimulationResult
 ) -> pd.DataFrame:
-    """Per-calendar-year TWR of both legs, with crash years tagged —
+    """Per-calendar-year return of both legs, with crash years tagged —
     the era slice of a backtest.
 
     A row of `monthly` carries the return from the previous valuation
@@ -105,21 +133,20 @@ def yearly_table(
     def per_year(result: SimulationResult) -> pd.Series:
         monthly = result.monthly
         period_start = monthly["date"].shift(1)
-        m = monthly[monthly["twr_return"].notna() & period_start.notna()]
+        m = monthly[monthly["return"].notna() & period_start.notna()]
         if m.empty:
             return pd.Series(dtype=float)
-        grouped = m.groupby(period_start[m.index].dt.year)["twr_return"]
-        return grouped.apply(lambda r: float((1.0 + r).prod() - 1.0))
+        grouped = m.groupby(period_start[m.index].dt.year)["return"]
+        return grouped.apply(
+            lambda r: float((1.0 + r.astype(float)).prod() - 1.0)
+        )
 
     strat, bench = per_year(strategy), per_year(benchmark)
     years = sorted(set(strat.index) | set(bench.index))
-    deposits = strategy.monthly.groupby(
-        strategy.monthly["date"].dt.year
-    )["deposit"].sum()
     buys = pd.Series(dtype=float)
     scores = pd.Series(dtype=float)
     if not strategy.trades.empty:
-        buy_rows = strategy.trades[strategy.trades["side"] == "buy"]
+        buy_rows = entry_buys(strategy.trades)
         if not buy_rows.empty:
             buys = buy_rows.groupby(buy_rows["date"].dt.year)["asset"].count()
             scores = buy_rows.groupby(buy_rows["date"].dt.year)[
@@ -132,14 +159,13 @@ def yearly_table(
         rows.append(
             {
                 "year": f"{year} ({label})" if label else str(year),
-                "strategy_twr": strat.get(year),
-                "benchmark_twr": bench.get(year),
+                "strategy": strat.get(year),
+                "benchmark": bench.get(year),
                 "excess": (
                     strat.get(year) - bench.get(year)
                     if year in strat.index and year in bench.index
                     else None
                 ),
-                "deposits": float(deposits.get(year, 0.0)),
                 "n_buys": int(buys.get(year, 0)),
                 "mean_pick_score": (
                     float(scores.get(year)) if year in scores.index else None
@@ -160,7 +186,7 @@ def group_tables(
     not."""
     if trades.empty or "group" not in trades.columns:
         return None
-    buys = trades[trades["side"] == "buy"].copy()
+    buys = entry_buys(trades).copy()
     if buys.empty:
         return None
     buys["group"] = (
@@ -297,18 +323,17 @@ def buy_outcomes(
     after the trade date and that return's excess over the benchmark's
     (`position_outcomes`, which states the delisting convention).
 
-    A portfolio figure weights a year by what the portfolio then held:
-    time-weighted return gives the first years, when a deposit-driven
-    portfolio is small and young, the weight of the last ones, and
-    money-weighted return does the opposite. Neither says whether the
-    *selection* was good year by year. This does: every buy counts
-    once, read over a fixed horizon from its own trade date."""
+    The portfolio's return does not say whether the *selection* was good
+    year by year: it mixes it with the holding period and the weights.
+    This does: every buy that opened a position counts once, read over a
+    fixed horizon from its own trade date, whether or not the portfolio
+    held it that long. Top-ups are left out."""
     columns = ["asset", "date", "year", "gross"]
     for h in horizons:
         columns += [f"return_{h}y", f"excess_{h}y", f"early_exit_{h}y"]
     if trades.empty:
         return pd.DataFrame(columns=columns)
-    buys = trades[trades["side"] == "buy"]
+    buys = entry_buys(trades)
     if buys.empty:
         return pd.DataFrame(columns=columns)
     frame = pd.DataFrame(
@@ -512,23 +537,16 @@ def headline_table(
 ) -> pd.DataFrame:
     """The headline of a backtest, one row per leg.
 
-    `cagr` is the metric of record (decision 72): the money-weighted
-    annual growth rate of the deposits into the final value (XIRR; the
-    ledger column `mwr_annualized`). Both legs get identical deposits,
-    so it ranks them as the final value does. `twr` is the
-    time-weighted return, which gives a month on a tiny early account
-    the weight of a month on a full one; it stays for the per-year
-    table and is never read alone."""
+    `cagr` is the metric of record: one sum invested at the start, so it
+    ranks the legs as the final value does (decision 87)."""
 
     def row(name: str, result: SimulationResult) -> dict:
         return {
             "leg": name,
-            "deposits": result.total_deposits,
+            "initial_cash": result.initial_cash,
             "final_value": result.final_value,
-            "profit": result.final_value - result.total_deposits,
-            "cagr": xirr(result.cashflows),
-            "max_drawdown": max_drawdown(result.monthly["twr_index"]),
-            "twr": twr_cagr(result.monthly),
+            "cagr": cagr(result.monthly),
+            "max_drawdown": max_drawdown(result.monthly["index"]),
             "costs_paid": result.total_costs,
         }
 
@@ -553,19 +571,15 @@ def render_equity_plot(
     )
     ax_value.plot(s["date"], s["total_value"], label="strategy", lw=1.6)
     ax_value.plot(b["date"], b["total_value"], label="benchmark", lw=1.6)
-    ax_value.plot(
-        s["date"], s["deposit"].cumsum(), label="deposits (cumulative)",
-        lw=1.0, ls="--", color="grey",
-    )
     ax_value.set_ylabel("portfolio value")
     ax_value.set_title(title)
     ax_value.legend(loc="upper left", frameon=False)
     ax_value.grid(True, alpha=0.3)
 
     for frame, label in ((s, "strategy"), (b, "benchmark")):
-        dd = frame["twr_index"] / frame["twr_index"].cummax() - 1.0
+        dd = frame["index"] / frame["index"].cummax() - 1.0
         ax_dd.plot(frame["date"], dd, label=label, lw=1.2)
-    ax_dd.set_ylabel("drawdown (TWR)")
+    ax_dd.set_ylabel("drawdown")
     ax_dd.grid(True, alpha=0.3)
     fig.tight_layout()
     fig.savefig(path, dpi=120)
@@ -582,6 +596,24 @@ def _pct(v) -> str:
 
 def _money(v) -> str:
     return "—" if v is None or pd.isna(v) else f"{v:,.2f}"
+
+
+def _turnover(result: SimulationResult) -> float:
+    """Share of the portfolio sold a year: each sale over the portfolio's
+    value on its own date, summed, over the years of the run."""
+    m = result.monthly
+    years = (m["date"].iloc[-1] - m["date"].iloc[0]).days / _DAYS_PER_YEAR
+    if result.trades.empty or years <= 0:
+        return 0.0
+    sells = result.trades[result.trades["side"] == "sell"]
+    value = m.set_index("date")["total_value"]
+    share = sells["gross"] / sells["date"].map(value)
+    return float(share.sum() / years)
+
+
+def _cash_share(result: SimulationResult) -> float:
+    m = result.monthly
+    return float((m["cash"] / m["total_value"]).mean())
 
 
 def write_backtest_report(
@@ -602,30 +634,32 @@ def write_backtest_report(
     artifacts: dict,
     buy_outcome_frame: pd.DataFrame | None = None,
     candidate_outcome_frame: pd.DataFrame | None = None,
-    schedule_table: pd.DataFrame | None = None,
 ) -> Path:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
 
     strategy_cls = STRATEGIES.get(config.strategy)
-    strategy_sells = strategy_cls is not None and hasattr(
-        strategy_cls, "sell_orders"
-    )
+    strategy_sells = getattr(strategy_cls, "uses_sell_criteria", False)
 
     headline = headline_table(strategy_result, benchmark_result)
     headline_view = headline.copy()
-    for col in ("cagr", "max_drawdown", "twr"):
+    for col in ("cagr", "max_drawdown"):
         headline_view[col] = headline_view[col].map(_pct)
-    for col in ("deposits", "final_value", "profit", "costs_paid"):
+    for col in ("initial_cash", "final_value", "costs_paid"):
         headline_view[col] = headline_view[col].map(_money)
 
     yearly = yearly_table(strategy_result, benchmark_result)
     yearly_view = yearly.copy()
-    for col in ("strategy_twr", "benchmark_twr", "excess"):
+    for col in ("strategy", "benchmark", "excess"):
         yearly_view[col] = yearly_view[col].map(_pct)
-    yearly_view["deposits"] = yearly_view["deposits"].map(_money)
 
-    down = yearly[yearly["benchmark_twr"].notna() & (yearly["benchmark_twr"] < 0)]
+    periods_view = period_table(strategy_result, benchmark_result)
+    for col in periods_view.columns:
+        if col not in ("key", "period"):
+            periods_view[col] = periods_view[col].map(_pct)
+    periods_view = periods_view.drop(columns=["key"])
+
+    down = yearly[yearly["benchmark"].notna() & (yearly["benchmark"] < 0)]
     if down.empty:
         defensive = (
             "No benchmark down-years fall inside the backtest window, so "
@@ -681,11 +715,10 @@ def write_backtest_report(
             "at the final print and the proceeds ride the benchmark to "
             "the horizon, as a portfolio reinvests what an acquisition "
             "pays out). `n` counts the buys whose horizon ends inside "
-            "the valuation window. One buy, one vote, no costs: this "
-            "reads the selection, where the headline reads the "
-            "portfolio (time-weighted return gives the small early "
-            "portfolio the weight of the large late one; money-weighted "
-            "return the reverse).",
+            "the valuation window. One buy that opened a position, one "
+            "vote, no costs, and read to the horizon whether or not the "
+            "portfolio held it that long: this reads the selection, "
+            "where the headline reads the portfolio.",
             "",
             _table(view),
             "",
@@ -696,14 +729,16 @@ def write_backtest_report(
 
     coverage_lines = []
     if n_months:
-        zero = int((reb["n_bought"] == 0).sum())
-        short = int(
-            (reb["n_bought"].between(1, config.top_k - 1)).sum()
-        )
+        # a month can buy nothing because nothing left the list, so a
+        # thin list is read off the candidates, not off the buys
+        priced = reb.get("n_priced", reb["n_bought"])
+        zero = int((priced == 0).sum())
+        short = int(priced.between(1, config.top_k - 1).sum())
+        idle = int((reb["n_bought"] == 0).sum())
         coverage_lines = [
             f"- rebalance months: {n_months}; months with **no** qualifying "
-            f"picks (cash held): {zero}; months with fewer than "
-            f"top_k={config.top_k} picks: {short}",
+            f"candidate: {zero}; with fewer than top_k={config.top_k} "
+            f"candidates: {short}; with no purchase: {idle}",
         ]
         for col, desc in (
             ("n_cross_section", "stocks in the point-in-time cross-section"),
@@ -717,11 +752,24 @@ def write_backtest_report(
                     f"- mean {desc}: {reb[col].mean():.1f} "
                     f"(min {int(reb[col].min())})"
                 )
-    delisted = criteria_sells = 0
+    delisted = criteria_sells = dropped = 0
     if not strategy_result.trades.empty:
         reasons = strategy_result.trades["reason"].astype(str)
         delisted = int((reasons == "delisted").sum())
         criteria_sells = int(reasons.str.startswith("criteria:").sum())
+        dropped = int((reasons == LEFT_TOP_K).sum())
+    if config.strategy == "hold_top_k":
+        coverage_lines.append(
+            f"- holdings sold because they left the month's top "
+            f"{config.top_k}: {dropped}"
+        )
+    if n_months:
+        coverage_lines.append(
+            f"- turnover: {_turnover(strategy_result):.0%} of the "
+            "portfolio sold a year, mean over the run; cash held: "
+            f"{_cash_share(strategy_result):.1%} of the portfolio, mean "
+            "over the valuation dates"
+        )
     if strategy_sells:
         coverage_lines.append(
             f"- criteria sells: {criteria_sells} (per-cause breakdown in "
@@ -747,6 +795,14 @@ def write_backtest_report(
         floor_line = f", per-model floor score > {config.min_score}"
 
     sell_lines = []
+    if config.strategy == "hold_top_k":
+        sell_lines.append(
+            "- a holding is sold once it is no longer among the month's "
+            f"top {config.top_k}; one that still is, is never sold or "
+            "trimmed, so weights drift. Cash buys the new picks towards "
+            "their target weights first, then tops up holdings below "
+            "theirs"
+        )
     if strategy_sells:
         sell_lines.append(
             f"- sell discipline (`{config.strategy}`): a held position "
@@ -864,15 +920,9 @@ def write_backtest_report(
         f"trade years past a bundle's walk-forward folds are served by "
         f"`model_update = \"{config.model_update}\"` (see the bundle "
         "list below)",
-        f"- deposits: {_money(config.monthly_cash)} on the first trading "
-        "day of each month"
-        + (
-            f", growing {getattr(config, 'deposit_growth_per_year', 0.0):.1%}"
-            " a year from the first buy date"
-            if getattr(config, "deposit_growth_per_year", 0.0)
-            else ""
-        )
-        + ", identically into both legs",
+        f"- both legs start with {_money(config.initial_cash)} on the "
+        "first trading day and receive nothing more; rebalances fall on "
+        "the first trading day of each month",
         "",
         "**These are simulated, cost-adjusted paper results under the "
         "assumptions below — not live performance.** Scores come from "
@@ -884,24 +934,22 @@ def write_backtest_report(
         "",
         _table(headline_view),
         "",
-        "`cagr` is the money-weighted annual growth rate of the deposits "
-        "into the final value (XIRR), the metric of record: both legs get "
-        "identical deposit dates and accounting, so it ranks them as the "
-        "final value does. `twr` is the time-weighted return, the "
-        "compounding of one unit held from the first day to the last; it "
-        "gives a month on a tiny early account the weight of a month on a "
-        "full one, so it is read only beside the final value, the CAGR "
-        "and the per-year table (decision 72).",
+        "`cagr` is the annual growth of the starting sum into the final "
+        "value, the metric of record. Not comparable with reports written "
+        "before decision 87, whose legs received monthly deposits and "
+        "whose `cagr` was money-weighted.",
         "",
-        *_schedule_lines(schedule_table),
+        "## By period",
+        "",
+        _table(periods_view),
+        "",
+        "One continuous run, split at the first valuation of "
+        f"{JUDGED_THROUGH + 1}. A portfolio is judged on the years through "
+        f"{JUDGED_THROUGH}; the later years are context (decision 85.1).",
+        "",
         "## Per-year results (era slice)",
         "",
         _table(yearly_view),
-        "",
-        "Per-year returns are time-weighted within the year: a year's "
-        "return is the same whatever the account held, so an early year "
-        "on a small account reads like a late year on a full one. The "
-        "headline CAGR weights the years by the money invested.",
         "",
         f"**Defensive hypothesis:** {defensive}",
         "",
@@ -1024,100 +1072,3 @@ def write_backtest_report(
     ]
     path.write_text("\n".join(line for line in lines if line is not None))
     return path
-
-
-# ------------------------------------------------- deposit schedules (84)
-
-DEPOSIT_SCHEDULES = (
-    ("flat", "flat, the run's own schedule"),
-    ("growing_3pct", "growing 3% a year"),
-    ("growing_6pct", "growing 6% a year"),
-    ("lump_sum", "all of it on the first buy date"),
-    ("front_three_quarters", "flat over the first three quarters of the buy dates, nothing after"),
-)
-
-
-def _schedule_weights(key: str, buy_dates: pd.DatetimeIndex) -> np.ndarray:
-    n = len(buy_dates)
-    years = (buy_dates - buy_dates[0]).days.to_numpy() / 365.25
-    if key == "flat":
-        return np.ones(n)
-    if key == "growing_3pct":
-        return 1.03 ** years
-    if key == "growing_6pct":
-        return 1.06 ** years
-    if key == "lump_sum":
-        w = np.zeros(n)
-        w[0] = 1.0
-        return w
-    if key == "front_three_quarters":
-        w = np.zeros(n)
-        w[: max(1, int(round(0.75 * n)))] = 1.0
-        return w
-    raise KeyError(key)
-
-
-def schedule_final_value(result: SimulationResult, key: str) -> float:
-    """The final value the leg would have reached under another deposit
-    schedule with the same total, from its time-weighted path: a deposit
-    made on a buy date grows by the ratio of the final index to the index
-    on that date. Exact when trades scale with the account (fractional
-    shares, proportional costs) except for the cost of a buy made on the
-    last valuation date, which the index has not yet absorbed; within the
-    cash remainder as well for whole-share runs."""
-    m = result.monthly
-    buys = m[m["deposit"] > 0]
-    if buys.empty:
-        return float(result.final_value)
-    dates = pd.DatetimeIndex(pd.to_datetime(buys["date"]))
-    w = _schedule_weights(key, dates)
-    deposits = w * float(result.total_deposits) / w.sum()
-    idx = buys["twr_index"].to_numpy(dtype=float)
-    final_idx = float(m["twr_index"].iloc[-1])
-    return float(np.sum(deposits * final_idx / idx))
-
-
-def deposit_schedule_table(
-    strategy: SimulationResult, benchmark: SimulationResult
-) -> pd.DataFrame:
-    """Final values of both legs under the schedules of
-    `DEPOSIT_SCHEDULES`, each totalling the run's deposits (decision 84):
-    one schedule's final value is never the result on its own."""
-    rows = []
-    for key, label in DEPOSIT_SCHEDULES:
-        s_val = schedule_final_value(strategy, key)
-        b_val = schedule_final_value(benchmark, key)
-        rows.append(
-            {
-                "key": key,
-                "schedule": label,
-                "strategy": s_val,
-                "benchmark": b_val,
-                "ratio": (s_val / b_val) if b_val else float("nan"),
-            }
-        )
-    return pd.DataFrame(rows)
-
-
-def _schedule_lines(table: pd.DataFrame | None) -> list[str]:
-    if table is None or table.empty:
-        return []
-    view = table.drop(columns=["key"]).copy()
-    view["strategy"] = view["strategy"].map(_money)
-    view["benchmark"] = view["benchmark"].map(_money)
-    view["ratio"] = view["ratio"].map(lambda v: f"{v:.3f}")
-    return [
-        "## Final value under other deposit schedules",
-        "",
-        _table(view),
-        "",
-        "Each schedule deposits the same total as the run, on the same "
-        "buy dates, and each leg's final value is read off its own "
-        "time-weighted path (a deposit grows by the ratio of the final "
-        "index to the index on its date). The flat row reproduces the "
-        "headline up to the whole-share cash remainder. The ranking of "
-        "the legs can depend on when the money arrives: the headline's "
-        "final value is one schedule's answer, not the portfolio's "
-        "(decision 84).",
-        "",
-    ]

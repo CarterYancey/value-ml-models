@@ -1,11 +1,11 @@
 """The portfolio simulation loop: dates, cash flows, execution, valuation.
 
 Deliberately strategy- and signal-agnostic: the engine is handed a
-trading calendar, a deposit schedule, a price source, a strategy, and a
+trading calendar, a starting sum, a price source, a strategy, and a
 `candidates_fn` that produces the scored candidate list for a rebalance
 date. The benchmark leg runs through this same engine with a one-asset
 candidate list, so strategy and benchmark are measured by *identical*
-accounting — same deposit dates, same valuation dates, same cost and
+accounting — same starting sum, same valuation dates, same cost and
 share mechanics.
 
 Accounting conventions (all disclosed in reports):
@@ -24,14 +24,18 @@ Accounting conventions (all disclosed in reports):
   proceeds sit in cash until the next rebalance.
 - Positions carry their cash cost basis (buy gross + buy costs), so
   every sell reports realized profit net of both sides' costs.
-- Time-weighted returns chain V_pre(t+1) / (V_pre(t) + deposit(t)), so
-  deposits are external flows while transaction costs and delistings
-  stay inside performance.
+- The whole sum is invested from the first date and nothing is added or
+  taken out (decision 87), so one return describes the run: the final
+  value over the starting sum, annualized, is the CAGR. Each date's
+  `return` is its value before that date's trades over the value before
+  the previous date's trades, so a trade's cost falls in the period it
+  opens. The last valuation date never trades: a purchase on it could
+  only pay a cost.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 import math
 
@@ -52,11 +56,10 @@ class Position:
 
 @dataclass
 class SimulationResult:
-    #: one row per valuation date: deposit, cash, holdings_value,
-    #: total_value (after trades/costs), value_after_deposit (the TWR
-    #: denominator: pre-trade value + this date's deposit — total_value
-    #: differs from it by this date's buy costs), costs (paid this
-    #: date), twr_return, twr_index, n_held
+    #: one row per valuation date: cash, holdings_value, total_value
+    #: (after trades and costs), costs (paid this date), return (since
+    #: the previous date, None on the first), index (value before this
+    #: date's trades over the starting sum), n_held
     monthly: pd.DataFrame
     #: one row per executed order (buys and sells, forced liquidations
     #: included): ticker, shares, price, gross, cost; buys carry the
@@ -65,49 +68,45 @@ class SimulationResult:
     trades: pd.DataFrame
     #: per-rebalance-date diagnostics from candidates_fn
     rebalance_log: pd.DataFrame
-    total_deposits: float
+    initial_cash: float
     total_costs: float
     final_value: float
-    #: (date, amount) external flows plus the terminal value — XIRR input
-    cashflows: list[tuple[pd.Timestamp, float]] = field(default_factory=list)
 
 
 def run_simulation(
     *,
     dates: list[pd.Timestamp],
-    buy_dates: set[pd.Timestamp],
-    deposit: float | Callable[[pd.Timestamp], float],
+    rebalance_dates: set[pd.Timestamp],
+    initial_cash: float,
     price_source: SeriesPriceSource,
     strategy,
-    candidates_fn,
+    candidates_fn: Callable,
     cost_bps: float,
     delist_after_days: int,
     fractional_shares: bool = False,
 ) -> SimulationResult:
     """Run one portfolio leg over `dates` (ascending valuation dates;
-    those in `buy_dates` also receive the deposit and a rebalance).
-    `deposit` is a flat amount, or a callable of the date (see
-    `deposit_schedule`), so a growing contribution can be simulated.
+    those in `rebalance_dates`, except the last date, also trade),
+    starting from `initial_cash` with no later contribution.
     `candidates_fn(date, held_assets) -> (candidates, held_review,
     diagnostics)` supplies the scored, filtered, priced candidate frame
     (columns at least `asset`, `combined_score`, `price`; `ticker` and
     `score_*` columns are carried into the trade log when present) and a
     review of the held book against the sell criteria (asset-indexed,
     `passes_sell`/`sell_reason`; empty when the strategy never sells).
-    Strategies exposing `sell_orders(date, held_review, positions)` have
+    Strategies exposing
+    `sell_orders(date, candidates, held_review, positions)` have
     those sells executed before their buys, so proceeds join the month's
     investable cash."""
     cost_rate = float(cost_bps) / 10_000.0
-    cash = 0.0
+    cash = float(initial_cash)
     positions: dict[object, Position] = {}
 
     monthly_rows: list[dict] = []
     trade_rows: list[dict] = []
     rebalance_rows: list[dict] = []
-    cashflows: list[tuple[pd.Timestamp, float]] = []
-    total_deposits = total_costs = 0.0
-    prev_denominator: float | None = None
-    twr_index = 1.0
+    total_costs = 0.0
+    prev_value: float | None = None
 
     for when in dates:
         costs_today = 0.0
@@ -153,20 +152,13 @@ def run_simulation(
             holdings_value += position.shares * quote[0]
         v_pre = cash + holdings_value
 
-        # 3. time-weighted return over the elapsed period
-        twr_return = None
-        if prev_denominator is not None and prev_denominator > 0:
-            twr_return = v_pre / prev_denominator - 1.0
-            twr_index *= 1.0 + twr_return
+        # 3. return over the elapsed period
+        period_return = None
+        if prev_value is not None and prev_value > 0:
+            period_return = v_pre / prev_value - 1.0
 
-        # 4. deposit + rebalance
-        flow = 0.0
-        if when in buy_dates:
-            flow = float(deposit(when)) if callable(deposit) else float(deposit)
-            cash += flow
-            total_deposits += flow
-            cashflows.append((when, -flow))
-
+        # 4. rebalance
+        if when in rebalance_dates and when != dates[-1]:
             candidates, held_review, diagnostics = candidates_fn(
                 when, list(positions)
             )
@@ -200,7 +192,7 @@ def run_simulation(
             n_orders = 0
             if sell_fn is not None:
                 sells = sell_fn(
-                    when, held_review,
+                    when, candidates, held_review,
                     {a: p.shares for a, p in positions.items()},
                 )
                 n_orders += len(sells)
@@ -225,34 +217,28 @@ def run_simulation(
             )
 
         v_post = cash + holdings_value
-        denominator = v_pre + flow  # next period's TWR denominator
         monthly_rows.append(
             {
                 "date": when,
-                "deposit": flow,
                 "cash": cash,
                 "holdings_value": holdings_value,
                 "total_value": v_post,
-                "value_after_deposit": denominator,
                 "costs": costs_today,
-                "twr_return": twr_return,
-                "twr_index": twr_index,
+                "return": period_return,
+                "index": v_pre / float(initial_cash),
                 "n_held": len(positions),
             }
         )
-        prev_denominator = denominator
+        prev_value = v_pre
 
     final_value = monthly_rows[-1]["total_value"] if monthly_rows else 0.0
-    if monthly_rows:
-        cashflows.append((monthly_rows[-1]["date"], final_value))
     return SimulationResult(
         monthly=pd.DataFrame(monthly_rows),
         trades=pd.DataFrame(trade_rows),
         rebalance_log=pd.DataFrame(rebalance_rows),
-        total_deposits=total_deposits,
+        initial_cash=float(initial_cash),
         total_costs=total_costs,
         final_value=final_value,
-        cashflows=cashflows,
     )
 
 
@@ -367,19 +353,3 @@ def _execute(
 
     raise ValueError(f"unknown order side {order.side!r}")
 
-
-def deposit_schedule(
-    monthly_cash: float, growth_per_year: float, origin: pd.Timestamp
-) -> float | Callable[[pd.Timestamp], float]:
-    """The deposit for a buy date: `monthly_cash` grown at
-    `growth_per_year` since `origin` (compounded continuously by elapsed
-    years), or the flat amount when the growth is zero (decision 84)."""
-    if not growth_per_year:
-        return float(monthly_cash)
-    origin = pd.Timestamp(origin)
-
-    def deposit(when: pd.Timestamp) -> float:
-        years = (pd.Timestamp(when) - origin) / pd.Timedelta(days=365.25)
-        return float(monthly_cash) * (1.0 + float(growth_per_year)) ** years
-
-    return deposit

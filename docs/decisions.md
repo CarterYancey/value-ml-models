@@ -12,7 +12,7 @@ The numbered decisions themselves are in their original decision log:
 - [notes/2026-09-29-decisions.md](notes/2026-09-29-decisions.md),
   decisions 1 to 72 (closed; never edited again);
 - [notes/2026-11-26-decisions.md](notes/2026-11-26-decisions.md),
-  decision 73.
+  decisions 73 onward.
 
 A link such as "(85.1)" means decision 85, item 1. How this file is
 kept current is in [agents.md](agents.md), "The records". In short: a
@@ -32,7 +32,7 @@ once done; a closed line of research gets one line at the end.
   20% a year, and deep-value stocks are the direction to keep working.
   Carter's reasons: the present period looks like one in which value
   strategies trail and should recover, and a simulated final value
-  depends heavily on deposits, fees and taxes. (83.1, 85.1;
+  depends heavily on fees and taxes. (83.1, 85.1;
   [why not the market](notes/2026-11-27-why-not-the-market.md).)
 - **Money comes before the form of the thesis.** If more money needs a
   different approach from loser-avoidance, the approach changes, as
@@ -45,34 +45,36 @@ once done; a closed line of research gets one line at the end.
 
 - **The portfolio rule.** A portfolio is carried to three seeds, and
   then proposed to Carter, when over the walk-forward years 2005 to
-  2020 it beats SPY on time-weighted return and on worst drawdown, and
-  its buys pass the screen rule below against the control. Its return
-  in 2021 to 2026 and its final value under the five deposit schedules
-  are reported beside the rule as context. Beating SPY over the whole
-  window remains the ideal and is said when it happens. The candidate,
-  E10 and E11 pass. This replaced the rules of 21.2 and 81.2. (85.1,
-  amending 83.1.)
-- **The backtest template.** Monthly deposits, buy and hold, an SPY leg
-  with identical deposits, 35 basis points a side, inside Carter's
-  liquidity floor `dollar_volume_3m_rank >= 0.2`, buys and valuation to
-  2026-08-21. Every backtest is a trial and is counted. The template is
-  not tuned to each candidate, and the per-year table is read, not the
-  final figure alone. (6, 25.2, 28.)
-- **The metric of record for a backtest is the CAGR**, the
-  money-weighted growth rate of the dated deposits into the final value
-  (XIRR, shown as `cagr` in the report headline). The time-weighted
-  return stays in the report and the per-year table, and is read beside
-  the final value. (72, 73.3.) *Note:* the portfolio rule above judges
-  on time-weighted return, not on the CAGR. No decision reconciles the
-  two; this is listed under "Waiting on Carter".
-- **Five deposit schedules.** Every backtest report shows the final
-  value of the strategy and of SPY under five schedules (flat, growing
-  3% a year, growing 6% a year, all at the start, flat to the end of
-  the folds and nothing after), so that no single schedule's final
-  value is read as the result. The schedule alone moves the candidate
-  from 13% behind SPY to 1% ahead. Taxes and a cost model by size and
-  era are not in the engine yet and are named in each report's caveats.
-  (84.1, 84.4; [backtest realism](notes/2026-11-27-backtest-realism.md).)
+  2020 it beats SPY on CAGR and on worst drawdown, and its buys pass the
+  screen rule below against the control. Its return and drawdown in 2021
+  to 2026 are reported beside the rule as context. Doing well in both
+  periods remains the ideal and is said when it happens. The candidate,
+  E10 and E11 passed under the old template, which had monthly deposits;
+  they have not been run under the present one. (85.1, amending 83.1;
+  87.3.)
+- **Why 2021 to 2026 does not judge, and the caveat.** The ground is the
+  working assumption that those years are a bubble. It is an assumption,
+  open to challenge, and every portfolio is measured on both periods for
+  that reason. (70.1, 85.1, 88.4.)
+- **The backtest template.** One starting sum in both legs and no later
+  contribution. The portfolio holds the month's top N (`hold_top_k`): a
+  holding is sold only when it leaves the list, the cash buys the new
+  picks towards their target weights, and what stays is neither sold nor
+  trimmed. 35 basis points a side, inside Carter's liquidity floor
+  `dollar_volume_3m_rank >= 0.2`, buys and valuation to 2026-08-21. No
+  price floor: the volume floor is enough (88.3). Every backtest is a
+  trial and is counted. The template is not tuned to each candidate, and
+  the per-year table is read, not the final figure alone. (6, 25.2, 28,
+  87.1, 87.2.)
+- **The metric of record for a backtest is the CAGR**, the annual growth
+  of the starting sum into the final value. With no contributions it is
+  also the time-weighted return, so one return is reported. Taxes and a
+  cost model by size and era are not in the engine yet and are named in
+  each report's caveats. (72, 73.3, 84.4, 87.1.)
+- **Old and new backtests are not compared.** A report written before
+  decision 87 had monthly deposits, a money-weighted `cagr` and a
+  portfolio that never sold. Its config is refused by the engine: copy
+  it under a new name to run it again. (87.4, 87.5.)
 
 ## How a model or a selection is judged
 
@@ -111,12 +113,11 @@ once done; a closed line of research gets one line at the end.
 - **A bar set before a run is a prediction, not a gate.** It is
   written down and graded; a miss is read, not used to discard an arm
   that is better than noise. (50.)
-- **2021 to 2026 is not used to evaluate.** The working assumption is 
-  that 2021–26 is a bubble in which a value strategy is expected to 
-  trail, and that it is waited out. A new model or portfolio is judged 
-  on walk-forward 2005–2020 seed. 2021–26 is reported beside it as 
-  context and is neither a veto nor a selection criterion, under the 
-  assumption a value strategy is expected to trail SPY there.
+- **2021 to 2026 is not used to evaluate** a model. A new model is
+  judged on the walk-forward years 2005 to 2020, and 2021 to 2026 is
+  reported beside it as context, neither a veto nor a selection
+  criterion. The reason and its caveat are under "How a portfolio is
+  judged". (85.1, 88.4.)
 
 ## Data
 
@@ -139,10 +140,18 @@ once done; a closed line of research gets one line at the end.
   `dataset_v1.4.1`. (24, 25.2, 55, 77.2.)
 - **The sector cap stays** as a safeguard, though it rarely binds now
   that return on capital is in the blend. (7, 25.3.)
-- **Paper trading.** The fixed candidate is paper-traded as it is, in
-  two portfolios: A, buy and hold, and B, the rank sell discipline
-  (sell once a holding is outside the top 20% of the month's ranking).
-  The runbook is [paper-trading.md](paper-trading.md). (21, 24, 36.)
+- **The larger-half filter is rejected.** `log_marketcap_rank >= 0.5`
+  earns more only because a few very large companies carry this market.
+  The candidate does not change. (58, 88.1.)
+- **Paper trading.** The fixed candidate is paper-traded in three
+  portfolios, each from one starting sum. A holds the month's ten picks
+  and sells one when it leaves the list. B sells a holding once it is
+  outside the top 20% of the month's ranking (the rank sell discipline).
+  C is A with the forest trained before 2021-01-01; A and C run side by
+  side until one is clearly better or it is confirmed that the cutoff
+  makes no difference. Paper trading uses the models that inference
+  uses. The runbook is [paper-trading.md](paper-trading.md). (21, 24,
+  36, 60, 88.2, 88.5.)
 - **Historical analogues are not estimates.** Their outcomes are
   in-sample for the deployment forest, and nothing `vml-analogues`
   produces may become a model input. (37.)
@@ -174,6 +183,13 @@ once done; a closed line of research gets one line at the end.
   predictions are written in a decision before any run. Carter's first
   region is stocks 30% or more below their one-year high
   (`dist_52w_high <= -0.3`). (85.3.)
+- **Confidence and partial cash, later.** With a well-calibrated model
+  the portfolio would buy only above a confidence (say 0.75) and cap any
+  stock at a share of the portfolio (say 5%), holding the rest in cash
+  for later picks. Until such a model exists, each month's top N is
+  equal-weighted. The score floor exists and the cap is in TODO.md.
+  Selection by calibrated confidence is a closed line of research
+  (findings.md), so this waits on a new model. (87.6.)
 - **Deep value.** Graham's measures (`ncav_to_marketcap`, tangible book
   value against market capitalization, the earnings yield) are tried as
   floors and as universes, with the forest's loser-avoidance as the
@@ -210,6 +226,8 @@ One-time actions that are decided and not yet done. Each is removed
 when done. The order of work and the first concrete step of each are
 in [next-steps.md](next-steps.md).
 
+- Run the control, E1 (no model), E10 and E11 under the template of
+  decision 87, and restate which of them pass the portfolio rule. (87.4.)
 - Run E11 on `dataset_v1.5.1` at three seeds, then produce its pick
   list beside the candidate's. (83.3.)
 - Write the decision for a valuation floor tight enough to hold cash,
@@ -223,22 +241,19 @@ in [next-steps.md](next-steps.md).
 
 ## Waiting on Carter
 
-- **The larger-half filter** (58). Adding `log_marketcap_rank >= 0.5` to
-  the candidate's investability filter earned more on all three seeds
-  (+0.59 points a year time-weighted, against a seed spread of 0.42)
-  with a shallower drawdown. The gain comes from the size band, not
-  from better selection. If confirmed, the paper-trading list gains a
-  second `--filter`.
-- **The training cutoff** (60). Whether paper trading uses the deployed
-  forest or one trained with a cutoff, and which date. The cutoff-2021
-  November list differs from the deployed one in one pick of ten, the
-  cutoff-2018 list in two.
+- **A wider line for selling than for buying** (87). Holding exactly the
+  top ten replaces about seven of ten stocks every quarter: 28
+  replacements a year, about 2% of the portfolio a year in costs, with
+  a stock held about four months against a three-year label. Is the sale
+  to wait until a holding has fallen further, say outside the top 30?
+  The first run under the new template measures the cost; nothing is
+  changed before Carter answers.
+- **The cutoff date of paper portfolio C** (88.2): 2021-01-01 unless
+  Carter says otherwise.
 - **The F50 portfolio** (71.1). Whether the portfolio of fallen stocks
   runs beside the candidate. It beat SPY before 2021 at three seeds by
   0.3 to 0.6 points of CAGR, with a drawdown of −58%, and is far behind
   the candidate.
-- **A price floor** in the backtest's investability filter (71.3,
-  73.3). It would change every backtest's universe.
 - **Forward the upstream requests**: the Foamex price check (73.1), the
   market-state columns (46, 80.7) and the others listed in TODO.md,
   "Upstream requests".
@@ -248,13 +263,4 @@ in [next-steps.md](next-steps.md).
   (clusters, embeddings) is allowed when it is fitted on the fold's
   training rows and saved in the fold's bundle. Also whether PyTorch
   may join the dependencies.
-- **The time-weighted return or the CAGR?** Found in the review of
-  2026-11-27. Decision 72 made the CAGR the metric of record, and the
-  portfolio rule of 85.1 judges on time-weighted return. Which one
-  rules when they disagree?
-- **Does the 2020 window still need challenging?** Decision 70.1 chose
-  to judge the fallen-stock portfolios on years before 2021 and called
-  that a risk to be challenged once the bubble question is answered.
-  Decision 85.1 now judges every portfolio over 2005 to 2020 and does
-  not repeat the caveat. Confirm that the caveat is retired, or keep it.
 

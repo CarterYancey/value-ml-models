@@ -3,7 +3,8 @@
 What is carried forward to paper trading, how to produce each month's
 list, and how the record will be read. Decisions 24 (the candidate), 25
 (the floor), 28 to 36 of the
-[decision log](notes/2026-09-29-decisions.md). Evidence:
+[first decision log](notes/2026-09-29-decisions.md), 87 and 88 of the
+[second](notes/2026-11-26-decisions.md). Evidence:
 [backtests to 2023](notes/2026-09-30-backtests.md),
 [the run to 2026](notes/2026-10-01-out-of-sample.md),
 [same-size peers and large caps](notes/2026-10-01-large-caps.md).
@@ -14,13 +15,21 @@ same years); paper trading is the first evidence that will not be.
 
 ## What is traded
 
-Two paper portfolios that buy the same ten stocks each month and
-differ only in whether they sell:
+Three paper portfolios, each from one starting sum with nothing added
+later, as the backtest simulates them (decisions 87 and 88):
 
-| | buys | sells |
-|---|---|---|
-| **A, buy and hold** (the base case) | the month's 10 picks, equal amounts | never |
-| **B, rank sell discipline** | the same | a holding is sold once it is outside the top 20% of the month's ranking, or no longer in it |
+| | list | buys | sells |
+|---|---|---|---|
+| **A, hold the top ten** (the base case) | the full refit | the month's picks not yet held, towards equal weight, with the cash the sales bring | a holding is sold once it is no longer among the month's ten picks |
+| **B, rank sell discipline** | the full refit | the month's ten picks, equal amounts, with the cash the sales bring | a holding is sold once it is outside the top 20% of the month's ranking, or no longer in it |
+| **C, training cutoff** | the forest trained before 2021-01-01 | as A | as A |
+
+A pick that stays in the list is not sold, trimmed or rebought. A and C
+differ only in the forest. Both are kept as inference models until one
+is clearly better or it is confirmed that the cutoff makes no
+difference. Their lists differed in one pick of ten in November 2026, so
+they are compared on the picks that differ, with the number of such
+picks stated; a handful of differing picks settles nothing.
 
 ## The three models, and what "momentum" and "return on capital" are
 
@@ -48,27 +57,29 @@ Each month, on the stocks with `dollar_volume_3m_rank >= 0.2` (the
 least-traded fifth is left out; Carter's choice of floor, decision
 25): rank them on each of the three legs, average the three ranks,
 walk down the list and take the first ten, skipping a stock once two
-of the picks already share its sector. Equal amounts in each.
+of the picks already share its sector. Each has a target of a tenth of
+the portfolio.
 
-## Once: build the three deployment bundles
+## Once: build the four deployment bundles
 
 A deployment bundle is the config's model refit on every labeled row
 (`docs/deployment.md`). Bundles are git-ignored and do not travel with
 the repository, so build them where the paper trading runs:
 
 ```sh
-uv run vml-train-deploy experiments/forest_nonloser_dd30_3y_v141.toml     # about a minute
+uv run vml-train-deploy experiments/forest_nonloser_dd30_3y_v141.toml     # about a minute: A and B
+uv run vml-train-deploy experiments/forest_nonloser_dd30_3y_v141.toml --train-end 2021-01-01   # C
 uv run vml-train-deploy experiments/factor_mom_12_2_3y_v141.toml          # seconds: nothing is fitted
 uv run vml-train-deploy experiments/factor_roc_greenblatt_3y_v141.toml
 ```
 
 Each prints its bundle directory
 (`experiments/models/<name>_deployment_<run id>`). The forest is
-deterministic for its seed. The runbook uses the full refit; docs/deployment.md
-describes a refit with a training cutoff (`--train-end`), and the November
-2026 lists under two cutoffs are in the
-[note of 2026-11-25](notes/2026-11-25-training-cutoff.md). Carter decides
-whether paper trading moves to a cutoff (decision 60). Refit the forest
+deterministic for its seed. The momentum and return-on-capital bundles
+serve all three portfolios. docs/deployment.md describes the training
+cutoff (`--train-end`), and the November 2026 lists under two cutoffs are
+in the [note of 2026-11-25](notes/2026-11-25-training-cutoff.md). Refit
+both forests
 when a new dataset version arrives, and at least once a year: the
 backtest's forest is
 refit every year end, on the rows whose three-year outcome is known
@@ -98,15 +109,23 @@ by then.
    `--weighting equal|marketcap`, which writes a `weight` column
    (docs/deployment.md). The sidecar `.meta.json` records the bundles,
    the filter and the rule.
-3. **Portfolio A:** buy the ten, equal amounts, on the next trading
-   day. Keep the CSV: it is the record of what was chosen and why.
-4. **Portfolio B:** buy the same ten. Then, for every stock already
-   held, find its row in the full ranking. Sell it if it is not in
-   the file, or if its position (row number divided by the number of
-   rows) is beyond 0.20. In the backtest this sold about 15 holdings
-   a year.
+   Then run the same command with the cutoff forest's bundle in place
+   of the first one and an `--output` of its own: that is C's list.
+3. **Portfolio A:** sell every holding that is not among the month's
+   ten picks. With the cash, buy the picks not yet held, each towards a
+   tenth of the portfolio, on the next trading day. If cash is left, add
+   to the holdings below a tenth. Expect most months to trade nothing
+   and about seven of ten names to change when a new quarter's snapshots
+   arrive (decision 87). Keep the CSV: it is the record of what was
+   chosen and why.
+4. **Portfolio B:** for every stock already held, find its row in the
+   full ranking. Sell it if it is not in the file, or if its position
+   (row number divided by the number of rows) is beyond 0.20. Spread the
+   proceeds equally over the month's ten picks.
+5. **Portfolio C:** as A, from C's list. Note each month which picks
+   differ from A's.
 
-5. **What the picks resemble** (optional, for reading the list):
+6. **What the picks resemble** (optional, for reading the list):
 
    ```sh
    uv run vml-analogues <the same three bundles> data/datasets/inference_<date> \
@@ -121,9 +140,8 @@ by then.
 
 The backtest buys on the first trading day of the month with 35 bps
 a side. Use fractional shares, or an amount per pick well above the
-share prices: with whole shares at 100 a pick the backtest filled
-only 64 to 87 of 120 orders a year after 2020 (it did not change the
-result, but it is a rule nobody chose).
+share prices (the old template, at 100 a pick, filled only 64 to 87 of
+120 whole-share orders a year after 2020).
 
 ## The dataset of record (2026-11-24)
 
@@ -167,7 +185,10 @@ ranks are taken fresh over that day's stocks.
 
 ## What it has shown
 
-Simulated, 35 bps a side, 1,000 a month:
+**Under the old template** (decision 87): 35 bps a side, 1,000 a month
+added, and an A that never sold. These figures are not those of the
+portfolios above, which have not been simulated yet, and are kept as the
+record of why the candidate was chosen:
 
 | | 2005–2020, a year | 2021 to 2026-08 | whole period | worst drawdown | final value on 260,000 |
 |---|---|---|---|---|---|
@@ -217,6 +238,9 @@ stocks of their own size (`vs_peers`: selection), the share of picks
 losing money, and the portfolios against SPY.
 
 ## Reproduce the evidence
+
+These are old-template configs, which the engine refuses since decision
+87. They reproduce at the git SHA in their promoted reports.
 
 ```sh
 uv run vml-run experiments/forest_nonloser_dd30_3y.toml          # the fold bundle, about 5 min

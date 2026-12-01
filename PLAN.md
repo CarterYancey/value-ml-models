@@ -255,8 +255,8 @@ on four decisions:
    side, and cross-sections/filters structurally cannot see the panel).
    Delistings follow the upstream label convention: a position whose
    series goes silent is liquidated at its final print.
-4. **The benchmark leg runs through the same engine** — same deposit
-   dates, same execution/cost mechanics, same valuation calendar — so
+4. **The benchmark leg runs through the same engine** — same starting
+   sum, same execution/cost mechanics, same valuation calendar — so
    strategy-vs-benchmark differences are strategy, not accounting.
 
 The pieces compose config-first (one TOML per strategy, hashed and
@@ -267,9 +267,9 @@ investability statement (filters or an explicit, report-flagged
 `"none"`); mandatory `cost_bps`; and a `Strategy` interface (candidates +
 cash + positions → orders) so richer portfolio management (rebalancing,
 sells, position caps) plugs in without touching the engine. Reports lead
-with the final value and the money-weighted CAGR (XIRR; the metric of
-record, decision 72), drawdowns, the time-weighted return, the
-per-year era slice with crash tagging, the defensive-hypothesis check,
+with the final value and the CAGR of the one starting sum (the metric of
+record, decisions 72 and 87), drawdowns, the period table (through 2020
+and after), the per-year era slice with crash tagging, the defensive-hypothesis check,
 the candidate funnel, and full provenance.
 
 ## 5. Anti-overfitting rules

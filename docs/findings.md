@@ -32,7 +32,17 @@ work uses `dataset_v1.5.1`. The candidate's record is on
 Every v1.4 number in notes written before 2026-11-24 belongs to a build
 that no longer exists and is context only.
 
-## Where the project stands (2026-11-27)
+**Every portfolio figure in this file comes from the old backtest
+template**: monthly deposits, holdings sold only under a sell
+discipline, a money-weighted CAGR. Decision 87 (2026-12-01) replaced it with one starting sum and a
+portfolio that holds the month's top N. Nothing has been run under the
+new template yet, so no figure below may be compared with a new run.
+The per-buy figures (the lead over same-size peers, the share of losers)
+do not depend on the deposits, but an old report counts a stock once a
+month for as long as it stayed in the list, and a new one counts it once
+when it enters. Those are not compared either.
+
+## Where the project stands (2026-11-27, old template)
 
 The project has not failed to find skill. It has built a low-beta,
 equal-weighted portfolio of calm, profitable, mostly large stocks,
@@ -53,9 +63,10 @@ weights them by market capitalization. At three seeds on
 SPY's 10.9%, with a worst drawdown of −37% against −53% and a beta of
 0.77. It has not yet run on `dataset_v1.5.1`.
 
-Under the portfolio rule of decision 85.1 (beat SPY over 2005 to 2020
-on time-weighted return and worst drawdown, with buys that pass the
-screen rule), the candidate, E10 and E11 all pass. None is shown to
+Under the portfolio rule of decision 85.1 as it then read (beat SPY
+over 2005 to 2020 on time-weighted return and worst drawdown, with buys
+that pass the screen rule), the candidate, E10 and E11 all passed.
+Whether they pass under the template of decision 87 is open. None is shown to
 beat SPY over the whole window to 2026.
 
 ## The portfolios of record
@@ -81,9 +92,10 @@ by 14.6 points a year over three years, and 72% of them lost money.
 12.3% a year time-weighted, worst drawdown −37%, beta 0.77. Under flat
 monthly deposits it ends with 4.2% less money than SPY (three-seed
 mean); with all the money invested at the start it ends with 25% more.
-The deposit schedule alone moves the candidate from 13% behind SPY to
+The deposit schedule alone moved the candidate from 13% behind SPY to
 1% ahead
-([backtest realism](notes/2026-11-27-backtest-realism.md)).
+([backtest realism](notes/2026-11-27-backtest-realism.md)), which is one
+reason the deposits were removed.
 
 The findings of 2026-11-26 counted 49 backtest configurations
 completed on 2005 to 2020 (38 on v1.4, 7 on v1.4.1, 4 on v1.5.1), plus
@@ -144,7 +156,8 @@ count needs restating before it is cited.
     57): +0.72 points a year at a standard error of 0.61, ahead in 11 of
     16 years, on every seed. Large caps alone (`log_marketcap_rank >=
     0.8`) earned the same final value as the candidate with four points
-    fewer losing buys and a lead over peers 1.5 points larger.
+    fewer losing buys and a lead over peers 1.5 points larger. Carter
+    rejected the filter as a product of this market (decision 88.1).
 11. **The one rare region measured is the market's recovery, not a pool
     of mispriced survivors** (decisions 79, 80;
     [rare region](notes/2026-11-26-rare-region.md)). Stocks 40% or more
@@ -169,6 +182,12 @@ count needs restating before it is cited.
     trained without the snapshots after 2021 changes one of the ten
     November picks, and one trained without those after 2018 changes two
     (decision 60, [training cutoff](notes/2026-11-25-training-cutoff.md)).
+15. **The monthly list changes with the quarter, and almost completely.**
+    About seven of the candidate's ten picks change each January, April,
+    July and October, when new snapshots arrive, and almost none change
+    in between (28 names a year; about 70 a year for E11's 50). A
+    portfolio that holds exactly the top ten therefore keeps a stock for
+    about four months (decision 87, recorded picks, no return read).
 
 ## Closed lines of research
 
@@ -224,7 +243,7 @@ decision that says what has changed.
 ## Lines of research
 
 Three-year horizon, `dataset_v1.5.1` inside the 100k floor, unless the
-row says otherwise. Closed lines are also listed in decisions.md.
+row says otherwise. Closed lines are listed above.
 
 | line | trials | best result | status |
 |---|---|---|---|

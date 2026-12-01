@@ -62,8 +62,8 @@ change. The format follows Matt Pocock's `domain-modeling` skill.
 - **Large caps** — the universe `log_marketcap_rank >= 0.8`: the
   largest fifth of companies by market capitalisation.
 - **The larger half** — the universe `log_marketcap_rank >= 0.5`, on
-  top of a liquidity floor. As a backtest filter it is the proposed
-  change to the candidate (decision 58). _Avoid_: large stocks, big
+  top of a liquidity floor. As a backtest filter it was proposed for the
+  candidate (decision 58) and rejected (decision 88.1). _Avoid_: large stocks, big
   caps, when this exact band is meant.
 - **The fallen universe (F50)** — the universe `dist_5y_high <= -0.5`
   on top of the 100k floor: liquid stocks that trade 50% or more below
@@ -80,7 +80,8 @@ change. The format follows Matt Pocock's `domain-modeling` skill.
   by a number is `dist_52w_high <= -0.<number>`, each on top of the 100k
   floor. Together with F50 and W40 they form the grid of decision 70.
 - **The 2020 window** — a backtest window with buys from 2006 to 2020
-  and the account valued on 2020-12-31, SPY on the same deposits. The
+  and the account valued on 2020-12-31, SPY on the same deposits
+  (contributions existed until decision 87). The
   fallen-stock program's comparison window from decision 70, chosen
   because Carter's working assumption is that the market since 2021 is
   a bubble. The same buys valued at the end of 2023 are "the 2023
@@ -222,9 +223,9 @@ change. The format follows Matt Pocock's `domain-modeling` skill.
   reads the picks' outcomes. Report-only, no costs, no cash. _Avoid_:
   portfolio screen, pick screen, in prose (`[pick_screen]` is the
   config table).
-- **Backtest** — the simulated portfolio from `vml-backtest`: monthly
-  buys, 35 bps a side, deposits, valued against SPY with the same
-  deposits. The yardstick of record for comparing labels and
+- **Backtest** — the simulated portfolio from `vml-backtest`: one
+  starting sum, the month's top N held, 35 bps a side, valued against
+  SPY from the same sum (decision 87). The yardstick of record for comparing labels and
   strategies.
 - **Paper trading** — running the candidate forward each month on new
   data with `vml-predict`, without money, as the out-of-sample
@@ -246,29 +247,29 @@ change. The format follows Matt Pocock's `domain-modeling` skill.
 
 ## Backtests
 
+- **Starting sum** — what both legs of a backtest begin with
+  (`initial_cash`). Nothing is added later (decision 87). _Avoid_:
+  deposits, contributions, which the backtest no longer has.
+- **Hold the top N** — the backtest's strategy, `hold_top_k`: a holding
+  is sold when it leaves the month's top N and not before, the cash buys
+  the new picks, and what stays is neither sold nor trimmed (decision
+  87). _Avoid_: buy and hold, rebalancing.
+- **The old template** — the backtest before decision 87: monthly
+  deposits, holdings never sold, a money-weighted CAGR. Its figures are
+  never compared with a run of the present one.
 - **Final value** — what the portfolio is worth at the end of a
-  backtest, after deposits, costs and sells. It is the first number
-  read for a backtest, with the CAGR beside it (decisions 53 and 72).
-  _Avoid_: money, "in money", "on money".
+  backtest, after costs and sells. _Avoid_: money, "in money", "on
+  money".
 - **CAGR of a backtest** — the metric of record for a backtest
-  (decision 72): the annual rate at which the deposits compounded into
-  the final value, the internal rate of return of the dated deposits
-  and the final value (XIRR). It is `cagr` in the report's headline and
-  `mwr_annualized` in the ledger, where the column keeps its old name.
-  Both legs of a backtest get identical deposits, so the CAGR ranks
-  them as the final value does. A label's CAGR is a different thing:
-  the horizon return of one stock, `fwd_{H}y_cagr`. _Avoid_: MWR,
-  money-weighted return, which named this number before decision 72.
-- **TWR** — the time-weighted return, a year: the compound growth rate
-  of one unit held from the first day to the last. Deposit timing does
-  not affect it, so a month on a tiny early account counts as much as
-  a month on a full one; the W70 portfolio of decision 71 had the
-  program's highest TWR and its least money. It is not a metric of
-  record. It stays in the report after the drawdown and in the
-  per-year table, and is read only beside the final value, the CAGR
-  and the per-year table (decisions 71 and 72).
-- **MWR** — the old name of the CAGR of a backtest (before decision
-  72). Use CAGR; the ledger column is still `mwr_annualized`.
+  (decisions 72 and 87): the annual growth of the starting sum into the
+  final value, `cagr` in the report and the ledger. With no
+  contributions it is also the time-weighted return. A label's CAGR is a
+  different thing: the horizon return of one stock, `fwd_{H}y_cagr`.
+- **TWR, MWR** — names found in reports and ledger rows of the old
+  template. TWR (`twr_cagr`) is the time-weighted return, the growth of
+  one unit held from the first day. MWR (`mwr_annualized`) is the
+  money-weighted return of the deposits (XIRR), which those reports call
+  `cagr`. Neither exists after decision 87.
 - **Worst drawdown** — the largest fall from a peak to a later low in
   the portfolio's value over the run. _Avoid_: max drawdown, which
   names the label column `fwd_3y_max_drawdown_from_entry`.

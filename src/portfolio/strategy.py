@@ -68,17 +68,47 @@ def capped_top_k(
     return candidates.loc[keep]
 
 
+#: the `reason` of a buy that opens a position, and of one that adds to a
+#: stock already held; the report reads the selection on the first only
+ENTER, TOP_UP = "enter", "top_up"
+#: the `reason` of a sale by `HoldTopK`
+LEFT_TOP_K = "left_top_k"
+
+
+def pick_weights(picks: pd.DataFrame, weighting: str) -> np.ndarray | None:
+    """Target weights over one date's picks: by combined score, equally,
+    or by market capitalization (`weight_basis`, the candidates'
+    `exp(log_marketcap)`; a pick without one gets none). None when there
+    is nothing to size on, and the cash is held."""
+    if picks.empty:
+        return None
+    if weighting == "score":
+        raw = picks["combined_score"].to_numpy(dtype=float)
+        if (raw < 0).any():
+            raise ConfigError(
+                "weighting = 'score' needs non-negative combined "
+                "scores; use weighting = 'equal' for this combine mode"
+            )
+    elif weighting == "marketcap":
+        if "weight_basis" not in picks.columns:
+            raise ConfigError(
+                "weighting = 'marketcap' needs a `weight_basis` column "
+                "on the candidates (the feed sets it from log_marketcap)"
+            )
+        raw = picks["weight_basis"].to_numpy(dtype=float)
+        raw = np.where(np.isfinite(raw) & (raw > 0), raw, 0.0)
+    else:
+        raw = np.ones(len(picks))
+    return raw / raw.sum() if raw.sum() > 0 else None
+
+
 class BuyAndHoldTopK:
-    """Deposit-driven accumulation: at every rebalance date, invest all
-    available cash across the top-K candidates, weighted by combined
-    score, equally, or by market capitalization (`weight_basis`, the
-    candidates' `exp(log_marketcap)`; a pick without one gets no
-    cash); never sell. Delisting proceeds land back in cash
-    and are reinvested at the next date. Months with no qualifying
-    candidates hold cash — that drag is real strategy behavior and is
-    reported, not hidden. `max_per_group` caps how many of one date's
-    buys share a group (`capped_top_k`); it looks at that date's buys
-    only, not at what is already held."""
+    """Invest all available cash across the date's top-K picks by weight
+    and never sell. Alone it is the benchmark leg (one asset, bought
+    once); as a portfolio it would hold the first month's picks for the
+    whole run, so it is not a strategy a config can name (decision 87).
+    `max_per_group` caps how many of one date's picks share a group
+    (`capped_top_k`)."""
 
     def __init__(
         self, top_k: int, weighting: str, max_per_group: int | None = None
@@ -93,48 +123,86 @@ class BuyAndHoldTopK:
         if cash <= 0 or candidates.empty:
             return []
         picks = capped_top_k(candidates, self.top_k, self.max_per_group)
-        if picks.empty:
+        weights = pick_weights(picks, self.weighting)
+        if weights is None:
             return []
-        if self.weighting == "score":
-            raw = picks["combined_score"].to_numpy(dtype=float)
-            if (raw < 0).any():
-                raise ConfigError(
-                    "weighting = 'score' needs non-negative combined "
-                    "scores; use weighting = 'equal' for this combine mode"
-                )
-            if raw.sum() <= 0:
-                # zero conviction across the board: hold cash this month
-                return []
-            weights = raw / raw.sum()
-        elif self.weighting == "marketcap":
-            if "weight_basis" not in picks.columns:
-                raise ConfigError(
-                    "weighting = 'marketcap' needs a `weight_basis` column "
-                    "on the candidates (the feed sets it from log_marketcap)"
-                )
-            raw = picks["weight_basis"].to_numpy(dtype=float)
-            raw = np.where(np.isfinite(raw) & (raw > 0), raw, 0.0)
-            if raw.sum() <= 0:
-                return []
-            weights = raw / raw.sum()
-        else:
-            weights = [1.0 / len(picks)] * len(picks)
         return [
-            Order(asset=asset, side="buy", cash_amount=cash * w)
+            Order(
+                asset=asset, side="buy", cash_amount=cash * w,
+                reason=TOP_UP if positions.get(asset, 0.0) > 0 else ENTER,
+            )
             for asset, w in zip(picks["asset"], weights)
             if w > 0
         ]
 
 
+class HoldTopK(BuyAndHoldTopK):
+    """Hold the month's top K (decision 87). At each rebalance a holding
+    that is no longer among the picks (top K by combined score, after
+    every screen and the group cap) is sold entirely; a holding that is
+    still among them is never sold, so nothing is sold to be rebought
+    and winners drift above their weight. The cash then buys the new
+    picks, each towards its target weight of the whole portfolio and
+    all scaled down alike when the cash falls short. What is left tops up
+    holdings below their target. With fewer than K picks the weights
+    spread over the picks there are; with none, the book is cash."""
+
+    def sell_orders(
+        self, date, candidates: pd.DataFrame, held_review, positions: dict
+    ) -> list[Order]:
+        keep = (
+            set()
+            if candidates.empty
+            else set(
+                capped_top_k(candidates, self.top_k, self.max_per_group)[
+                    "asset"
+                ]
+            )
+        )
+        return [
+            Order(asset=a, side="sell", shares=n, reason=LEFT_TOP_K)
+            for a, n in positions.items()
+            if n > 0 and a not in keep
+        ]
+
+    def orders(
+        self, date, candidates: pd.DataFrame, cash: float, positions: dict
+    ) -> list[Order]:
+        if cash <= 0 or candidates.empty:
+            return []
+        picks = capped_top_k(candidates, self.top_k, self.max_per_group)
+        weights = pick_weights(picks, self.weighting)
+        if weights is None:
+            return []
+        assets = list(picks["asset"])
+        held = np.array([positions.get(a, 0.0) for a in assets], dtype=float)
+        value = held * picks["price"].to_numpy(dtype=float)
+        shortfall = np.maximum(weights * (cash + value.sum()) - value, 0.0)
+        orders: list[Order] = []
+        for mask, reason in ((held <= 0, ENTER), (held > 0, TOP_UP)):
+            need = np.where(mask, shortfall, 0.0)
+            if need.sum() <= 0:
+                continue
+            # the first group's share comes off the cash the second sees
+            spend = need * min(1.0, cash / need.sum())
+            orders += [
+                Order(asset=a, side="buy", cash_amount=x, reason=reason)
+                for a, x in zip(assets, spend)
+                if x > 0
+            ]
+            cash = max(cash - float(spend.sum()), 0.0)
+        return orders
+
+
 class SellBelowCriteria(BuyAndHoldTopK):
-    """Buy-and-hold with a sell discipline: at every rebalance, any held
-    position that fails the *sell criteria* is sold entirely (proceeds
-    join that month's investable cash); buying is exactly
-    `BuyAndHoldTopK`.
+    """A sell discipline with its own criteria: at every rebalance, any
+    held position that fails the *sell criteria* is sold entirely, and
+    the proceeds are spread over that month's top-K by weight.
 
     The distinction that defines this strategy: falling out of the
-    top-K is never a sell. A held stock that still clears the criteria
-    simply stops receiving new shares. The engine hands `sell_orders` a
+    top-K is never a sell (`HoldTopK` is the strategy that does that).
+    A held stock that still clears the criteria simply stops receiving
+    new shares. The engine hands `sell_orders` a
     review of the held book evaluated on the full scored cross-section
     (portfolio.signals.review_held), so the verdict is independent of
     what the buy screen and ranking selected this month. The sell
@@ -144,8 +212,12 @@ class SellBelowCriteria(BuyAndHoldTopK):
     rebuy: state your criteria with intent.
     """
 
+    #: reads the config's [sell] section (the buy criteria without one)
+    uses_sell_criteria = True
+
     def sell_orders(
-        self, date, held_review: pd.DataFrame, positions: dict
+        self, date, candidates: pd.DataFrame, held_review: pd.DataFrame,
+        positions: dict,
     ) -> list[Order]:
         orders = []
         if held_review is None or held_review.empty:
@@ -165,7 +237,7 @@ class SellBelowCriteria(BuyAndHoldTopK):
 
 
 STRATEGIES = {
-    "buy_and_hold": BuyAndHoldTopK,
+    "hold_top_k": HoldTopK,
     "sell_below_criteria": SellBelowCriteria,
 }
 

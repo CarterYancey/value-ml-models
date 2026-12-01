@@ -115,7 +115,7 @@ def test_derived_name_and_hash_track_content():
     raw_b = _raw(portfolio={"top_k": 10})
     del raw_b["name"]
     b = BacktestConfig.from_dict(raw_b)
-    assert a.name.startswith("portfolio_buy_and_hold_product_top25_")
+    assert a.name.startswith("portfolio_hold_top_k_product_top25_")
     assert a.name != b.name
     assert a.config_hash != b.config_hash
     # deterministic: the same content re-parses to the same identity
@@ -151,3 +151,33 @@ def test_group_cap_changes_the_hash_only_when_set():
     assert capped.config_hash != base.config_hash
     other = BacktestConfig.from_dict(_raw(portfolio={"max_per_group": 1}))
     assert other.config_hash != capped.config_hash
+
+
+def test_contributions_and_buy_and_hold_are_refused():
+    """Decision 87: a config for the old engine is refused by name, never
+    run as something else."""
+    for raw in (
+        _raw(portfolio={"monthly_cash": 1000.0}),
+        _raw(window={"deposit_growth_per_year": 0.03}),
+        _raw(portfolio={"strategy": "buy_and_hold"}),
+    ):
+        with pytest.raises(ConfigError, match="decision 87"):
+            BacktestConfig.from_dict(raw)
+    with pytest.raises(ConfigError, match="initial_cash"):
+        BacktestConfig.from_dict(_raw(portfolio={"initial_cash": 0}))
+
+
+def test_benchmark_expense_hashes_only_when_set():
+    plain = BacktestConfig.from_dict(_raw())
+    fee = {"cost_bps": 20.0, "benchmark_expense_bps_per_year": 9.0}
+    zero = {"cost_bps": 20.0, "benchmark_expense_bps_per_year": 0.0}
+    assert BacktestConfig.from_dict(_raw(execution=zero)).config_hash == (
+        plain.config_hash
+    )
+    assert BacktestConfig.from_dict(_raw(execution=fee)).config_hash != (
+        plain.config_hash
+    )
+    with pytest.raises(ConfigError, match="benchmark_expense"):
+        BacktestConfig.from_dict(
+            _raw(execution={**fee, "benchmark_expense_bps_per_year": -1.0})
+        )

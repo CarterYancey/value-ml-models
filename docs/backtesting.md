@@ -6,9 +6,33 @@ instead consumes the **walk-forward fold bundles** `vml-run` saves: a
 trade in year Y is scored by the fold-Y models — trained, purged, and
 embargoed on years before Y — which is exactly "update the models at the
 end of each calendar year". One TOML in `experiments/portfolios/`
-declares the whole strategy (see
-`experiments/portfolios/allprob_top25_5models.toml` for the live
-five-model AllProb screen):
+declares the whole strategy. An example, the candidate's structure:
+
+```toml
+name = "bt_<what it is>"
+dataset_version = "dataset_v1.5.1"
+prices_version = "prices_v1.0"
+bundles = ["experiments/models/<a walk-forward bundle>", "..."]
+[signal]
+combine = "mean_rank"
+[[investability]]
+column = "dollar_volume_3m_rank"
+op = ">="
+value = 0.2
+[portfolio]
+strategy = "hold_top_k"
+top_k = 10
+weighting = "equal"
+initial_cash = 100000.0
+max_per_group = 2
+[execution]
+cost_bps = 35.0
+max_quote_age_days = 3
+[window]
+start = 2005-01-01
+```
+
+The parts:
 
 - the model bundles and how their scores combine (`product` = AllProb,
   `mean`, `min`, `mean_rank`, `worst_rank`) plus an optional per-model
@@ -26,15 +50,21 @@ five-model AllProb screen):
   the universe it learned from, and its year-end refits stay inside it;
 - per-model floors via `[signal.min_scores]` (bundle name → floor,
   overriding the scalar `min_score`);
-- the strategy and **mandatory `cost_bps`**: `buy_and_hold` (monthly
-  deposit, buy top-K by combined score, score-, equal- or
-  market-capitalization-weighted (`weighting = "marketcap"`, from the
-  snapshot's `log_marketcap`), whole
-  shares — the budget remainder stays in cash — never sell) or
-  `sell_below_criteria` (same buying, plus: any held position failing
-  the *sell criteria* at a rebalance is sold entirely, proceeds funding
-  that month's buys — falling out of the top-K alone is never a sell,
-  and a holding whose snapshot aged out of the cross-section fails).
+- the strategy and **mandatory `cost_bps`**. Both strategies trade on
+  the first trading day of each month, pick the top K by combined score,
+  and weight the picks by score, equally or by market capitalization
+  (`weighting = "marketcap"`, from the snapshot's `log_marketcap`).
+  Shares are whole; the remainder stays in cash. `hold_top_k` (the
+  default, decision 87) sells a holding when it leaves the month's top K
+  and not before, buys the new picks towards their target weights with
+  the cash, and tops up holdings below their target with what is left.
+  A holding that stays is never sold or trimmed, so winners drift above
+  their weight. With fewer than K picks the weights spread over the
+  picks there are; with none, the portfolio is cash.
+  `sell_below_criteria` sells any holding that fails the *sell criteria*
+  and spreads the proceeds over that month's picks: falling out of the
+  top K alone is never a sell there, and a holding whose snapshot aged
+  out of the cross-section fails.
   The sell criteria default to the buy criteria; an optional `[sell]`
   section (own `min_score`/`min_scores`/`filters`) states a hysteresis
   band explicitly (buy > 0.7, sell < 0.5). `[sell] max_rank_pct = 0.3`
@@ -72,18 +102,16 @@ five-model AllProb screen):
   it). Reports flag that these years overlap the sealed holdout era:
   context, never a selection signal;
 - the simulation window (defaults: buys start at the latest first-fold
-  year across the bundles and continue, deposits included, to the price
+  year across the bundles and continue to the price
   panel's end; `[window] start` trims the early thin years);
-- the deposit schedule: `monthly_cash` on the first trading day of each
-  month, flat by default, or growing at `[window]
-  deposit_growth_per_year` (a yearly rate, compounded by elapsed years
-  from the first buy date) when a schedule closer to a household's is
-  wanted; both legs receive the same deposits. Every report also shows
-  the final value of both legs under five schedules with the same total
-  (flat; growing 3% and 6% a year; all of it on the first buy date; flat
-  over the first three quarters of the buy dates), read off each leg's
-  time-weighted path, because the ranking against the benchmark can
-  depend on when the money arrives (decision 84);
+- the starting sum, `[portfolio] initial_cash` (default 100,000), the
+  same in both legs. Nothing is added later (decision 87), so a run has
+  one return and the CAGR ranks the legs as the final value does. The
+  last valuation date does not trade. Configs with `monthly_cash`,
+  `deposit_growth_per_year` or `strategy = "buy_and_hold"` are refused:
+  they were written for the old template, whose reports had deposits and
+  a money-weighted `cagr` and are not comparable with a new one. Copy
+  such a config under a new name to run it again;
 - an optional expense ratio on the benchmark, `[execution]
   benchmark_expense_bps_per_year` (default 0): the benchmark's price
   series is scaled down by that yearly rate, so the comparison is with
@@ -94,7 +122,7 @@ Monthly point-in-time cross-sections come from `dataset.parquet` itself
 (latest completed-quarter median-kind snapshot per stock, staleness-
 capped) — **not** from historical inference directories, which are
 survivor-only by construction. The benchmark leg (SPY) runs through the
-same engine with identical deposits and accounting.
+same engine, from the same starting sum, under the same accounting.
 
 Every report carries **"What the buys went on to do"**: each buy read
 on its own over the 1 and 3 years after its trade date, from the price
@@ -104,12 +132,10 @@ benchmark, share losing money, share that stopped printing early). A
 stock that stops printing exits at its final print and the proceeds
 ride the benchmark to the horizon. The pooled row is logged
 (`buy_mean_excess_3y`, `buy_beat_3y`, ...). Read it beside the
-headline: the CAGR weights each year by the money the account held,
-so the late years on a full account decide it, while one buy, one
-vote gives every buy the same weight and says
-whether the selection was good in the early years and in the late
-ones. It excludes costs and sizing, so it is a reading of the
-selection, not of the portfolio.
+headline. Only buys that opened a position count (a top-up is not a new
+selection), each once, and each is read to the horizon whether or not
+the portfolio held it that long. It excludes costs, sizing and the
+selling rule, so it is a reading of the selection, not of the portfolio.
 
 Under it, **"Against the stocks they were chosen from"** gives the
 same reading for every candidate of every rebalance (each stock that
@@ -138,11 +164,11 @@ Reports land in
 `reports/backtest/<name>_<config-hash>.*` (report, equity/trades/
 rebalances CSVs — trades carry tickers, per-model scores, and realized
 profit on sells — and the equity plot), lead with the final value and
-the CAGR (the money-weighted growth rate of the deposits into the
-final value, XIRR; the metric of record since decision 72, `cagr` in
-the report and `mwr_annualized` in the ledger), the worst drawdown and
-the time-weighted return (`twr`, read only beside the others), then
-the per-year era slice with crash years tagged
+the CAGR (the annual growth of the starting sum into the final value;
+the metric of record, `cagr` in the report and the ledger) and the worst
+drawdown, then the period table (through 2020, the years that judge, and
+from 2021, the context; `cagr_to_2020`, `drawdown_to_2020`, ... in the
+ledger), the per-year era slice with crash years tagged
 (a year runs from the first trading day of January to the first of the
 next January: the portfolio is valued monthly, and a month's return is
 counted in the year the month starts in; reports written before
@@ -154,8 +180,8 @@ and the defensive-hypothesis check; runs are logged to
 ```sh
 # 1. train walk-forward bundles for the models the strategy uses
 uv run vml-run experiments/<model-config>.toml
-# 2. point the portfolio config's `bundles` at those directories, then
-uv run vml-backtest experiments/portfolios/allprob_top25_5models.toml
+# 2. point a portfolio config's `bundles` at those directories, then
+uv run vml-backtest experiments/portfolios/<your config>.toml
 ```
 
 Backtests additionally require a versioned **price panel**

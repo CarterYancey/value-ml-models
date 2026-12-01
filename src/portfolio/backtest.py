@@ -5,7 +5,7 @@ walk-forward model bundles and validate them against the config (same
 dataset version, walkforward scheme, probabilistic where the combination
 needs it); derive the buy window from the intersection of every bundle's
 fold years; simulate the strategy and the benchmark through the same
-engine under identical cash flows; write the report + artifacts; log the
+engine from the same starting sum; write the report + artifacts; log the
 run — completed or failed — to the results store under scheme
 ``backtest``, so strategy configurations count as trials like any other.
 """
@@ -30,26 +30,25 @@ from harness.runner import (
 )
 from portfolio.config import BacktestConfig
 from portfolio.crosssection import CrossSectionBuilder
-from portfolio.engine import deposit_schedule, run_simulation
+from portfolio.engine import run_simulation
 from portfolio.prices import (
     PricePanel,
     expensed_benchmark_source,
     stock_price_source,
 )
 from portfolio.report import (
-    deposit_schedule_table,
     BUY_OUTCOME_HORIZONS,
     SIZE_COLUMN,
     buy_outcome_table,
     buy_outcomes,
+    cagr,
     candidate_outcomes,
     headline_table,
     max_drawdown,
+    period_table,
     reference_table,
     render_equity_plot,
-    twr_cagr,
     write_backtest_report,
-    xirr,
 )
 from portfolio.signals import (
     ModelSet,
@@ -203,8 +202,8 @@ def _derive_window(
     bundles (before that, no honestly-trained model exists for some
     bundle) and by default continue through the whole valuation window —
     trade years past a bundle's last fold are served per the
-    `model_update` policy (deposits keep rolling in; a live portfolio
-    does not stop because the fold calendar did). The config window can
+    `model_update` policy (a live portfolio does not stop because the
+    fold calendar did). The config window can
     narrow both ends.
     """
     panel_end = panel.trading_days[-1].date()
@@ -317,11 +316,11 @@ def run_backtest(
             config.strategy, config.top_k, config.weighting,
             config.max_per_group,
         )
-        sells = hasattr(strategy, "sell_orders")
+        sells = getattr(strategy, "uses_sell_criteria", False)
         if config.has_sell_criteria and not sells:
             raise ConfigError(
                 f"a [sell] section is configured but strategy "
-                f"{config.strategy!r} never sells — use "
+                f"{config.strategy!r} does not read one — use "
                 "'sell_below_criteria' (or drop the section)"
             )
         stock_source = stock_price_source(panel)
@@ -332,14 +331,10 @@ def run_backtest(
             stock_source,
             evaluate_sells=sells,
         )
-        deposit = deposit_schedule(
-            config.monthly_cash, config.deposit_growth_per_year,
-            pd.Timestamp(buy_dates[0]),
-        )
         strategy_result = run_simulation(
             dates=dates,
-            buy_dates=set(buy_dates),
-            deposit=deposit,
+            rebalance_dates=set(buy_dates),
+            initial_cash=config.initial_cash,
             price_source=stock_source,
             strategy=strategy,
             candidates_fn=feed,
@@ -368,8 +363,8 @@ def run_backtest(
 
         benchmark_result = run_simulation(
             dates=dates,
-            buy_dates=set(buy_dates),
-            deposit=deposit,
+            rebalance_dates=set(buy_dates),
+            initial_cash=config.initial_cash,
             price_source=bench_source,
             strategy=BuyAndHoldTopK(top_k=1, weighting="equal"),
             candidates_fn=bench_candidates,
@@ -390,7 +385,7 @@ def run_backtest(
             benchmark_result,
             out_dir / f"{stem}_equity.png",
             f"{config.name} — strategy vs {panel.benchmark_name}, "
-            "identical monthly deposits",
+            "the same starting sum",
         )
         buy_frame = buy_outcomes(
             strategy_result.trades, panel, valuation_end
@@ -404,9 +399,6 @@ def run_backtest(
         )
         configurations_tried = _backtest_configurations_tried(
             store, config.dataset_version, config.config_hash
-        )
-        schedule_table = deposit_schedule_table(
-            strategy_result, benchmark_result
         )
         report_path = write_backtest_report(
             path=out_dir / f"{stem}.md",
@@ -425,36 +417,34 @@ def run_backtest(
             artifacts=artifacts,
             buy_outcome_frame=buy_frame,
             candidate_outcome_frame=candidate_frame,
-            schedule_table=schedule_table,
         )
 
         headline = headline_table(strategy_result, benchmark_result)
         metrics = {
-            "deposits": strategy_result.total_deposits,
+            "initial_cash": strategy_result.initial_cash,
             "final_value": strategy_result.final_value,
-            # the CAGR of record (decision 72): the money-weighted growth
-            # rate of the deposits into the final value; the column keeps
-            # its old name so earlier rows read the same
-            "mwr_annualized": xirr(strategy_result.cashflows),
-            "twr_cagr": twr_cagr(strategy_result.monthly),
-            "max_drawdown": max_drawdown(
-                strategy_result.monthly["twr_index"]
-            ),
+            # rows before decision 87 carry `mwr_annualized` and
+            # `twr_cagr` instead: contributions made them differ
+            "cagr": cagr(strategy_result.monthly),
+            "max_drawdown": max_drawdown(strategy_result.monthly["index"]),
             "costs_paid": strategy_result.total_costs,
             "benchmark_final_value": benchmark_result.final_value,
-            "benchmark_mwr_annualized": xirr(benchmark_result.cashflows),
-            "benchmark_twr_cagr": twr_cagr(benchmark_result.monthly),
+            "benchmark_cagr": cagr(benchmark_result.monthly),
+            "benchmark_max_drawdown": max_drawdown(
+                benchmark_result.monthly["index"]
+            ),
             "prices_version": panel.version,
             "buy_years": f"{buy_years[0]}-{buy_years[-1]}",
-            # decision 84: the final value under other deposit schedules,
-            # from the time-weighted path (no re-run)
+            # the years that judge (through 2020) and the years beside
+            # them (decision 85.1): `cagr_to_2020`, `cagr_from_2021`, ...
             **{
-                f"final_value_{row['key']}": row["strategy"]
-                for _, row in schedule_table.iterrows()
-            },
-            **{
-                f"benchmark_final_value_{row['key']}": row["benchmark"]
-                for _, row in schedule_table.iterrows()
+                f"{col}_{row['key']}": row[col]
+                for _, row in period_table(
+                    strategy_result, benchmark_result
+                ).iterrows()
+                if row["key"] != "whole"
+                for col in ("cagr", "benchmark_cagr", "drawdown",
+                            "benchmark_drawdown")
             },
             **_buy_outcome_metrics(buy_frame),
             **_reference_metrics(buy_frame, candidate_frame),
@@ -531,7 +521,7 @@ def _write_artifacts(
     config hash."""
     reports_dir.mkdir(parents=True, exist_ok=True)
     equity = strategy_result.monthly.merge(
-        benchmark_result.monthly[["date", "total_value", "twr_index"]],
+        benchmark_result.monthly[["date", "total_value", "index"]],
         on="date",
         suffixes=("", "_benchmark"),
     )
@@ -576,8 +566,8 @@ def _main(argv=None) -> int:
     parser = argparse.ArgumentParser(
         description="Backtest a portfolio strategy config "
         "(experiments/portfolios/*.toml) against walk-forward fold "
-        "models and a versioned price panel; the benchmark leg gets "
-        "identical deposits and accounting."
+        "models and a versioned price panel; the benchmark leg starts from "
+        "the same sum under the same accounting."
     )
     parser.add_argument(
         "config", help="path to an experiments/portfolios/*.toml config"

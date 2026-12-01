@@ -1,6 +1,6 @@
 # Next steps
 
-The plan for the next session, as of 2026-11-27. A session starts here
+The plan for the next session, as of 2026-12-01. A session starts here
 (see [agents.md](agents.md), "Start of a session") and rewrites this
 file before it ends. The reasons behind the order are in
 [decisions.md](decisions.md); what is known is in
@@ -20,7 +20,34 @@ file before it ends. The reasons behind the order are in
    `git checkout archive/lab-2026-11-26 -- <path>`, then
    `git reset -q -- <path>` so they stay ignored.
 
+## What changed on 2026-12-01
+
+The backtest has no contributions any more, and the portfolio holds the
+month's top N (decision 87). Every backtest figure written before that
+date comes from the old template and is not comparable with a new run.
+A portfolio config is copied under a new name, without `monthly_cash`,
+with `strategy = "hold_top_k"` and `initial_cash`. Carter answered five
+open questions (decision 88).
+
 ## The order of work
+
+### 0. The reference portfolios under the new template
+
+Nothing has been run under the new template. Run these first, because
+every later portfolio is read against them.
+
+- First write a decision with the predictions. Two are already written:
+  about 28 names a year leave the candidate's list, and costs take about
+  2.0% of the portfolio a year (decision 87). The rival is that the
+  quarterly refresh of the picks earns more than it costs.
+- Copy the configs of the control (the candidate on `dataset_v1.5.1`),
+  E1 (cap-weighted large caps, no model) and E10 under new names. E11 is
+  step 1. Run them one at a time.
+- Read the report's "By period" table, the turnover line, the costs and
+  `vs_peers`. Then restate in findings.md and decisions.md which of them
+  pass the portfolio rule.
+- If turnover is what hurts, do not tune the selling line: put the
+  measurement to Carter with the question in decisions.md.
 
 The three remedies of decision 81 lead, in the order of the evidence
 behind them (decision 85.2).
@@ -40,8 +67,9 @@ candidate's (decision 83.3).
 - Run the three E11 backtests one at a time. A v1.5.1 backtest peaks at
   up to 13.8 GB of the sandbox's 14 GB, so nothing else may run beside
   it.
-- Write the predictions in the configs first. On v1.4.1, E11 earned
-  12.1% to 12.3% time-weighted, with a worst drawdown of −37%.
+- Write the predictions in the configs first. Under the old template,
+  on v1.4.1, E11 earned 12.1% to 12.3% time-weighted, with a worst
+  drawdown of −37%. Those figures are not a bar for this run.
 - Then produce E11's list with `vml-predict --weighting marketcap` and
   E11's filters. A dry run of that list exists on the archived lab
   branch, in `predictions/inference_2026-11-20__e11_blend_mcap_top50_ey5.csv`
@@ -64,7 +92,10 @@ the reason for caution.
 
 - First write a decision with the thresholds (or a smaller candidate
   pool) and the predictions. Judge the result by the portfolio rule of
-  decision 85.1.
+  decisions 85.1 and 87.3.
+- **Build the position cap first** (TODO.md, "Backtest engine"). Without
+  it a list shorter than N takes the whole portfolio, so a tight floor
+  concentrates the money and holds cash only when nothing qualifies.
 
 ### 3. The region search
 
@@ -106,7 +137,8 @@ own decision and predictions first.
 - **Paper trading** of the candidate follows
   [paper-trading.md](paper-trading.md). The November 2026 list came from
   the v1.4.1 bundles on 2026-11-24. The v1.5.1 build gives the same
-  forest, so nothing is refit.
+  forest, so nothing is refit. Portfolio C, the list with the forest
+  trained before 2021, is made each month beside it (decision 88.2).
 - **The backtest's memory use** (TODO.md, first item) is worth fixing
   before any unattended chain of v1.5.1 backtests.
 
@@ -115,16 +147,13 @@ own decision and predictions first.
 Listed with their reasons in [decisions.md](decisions.md), "Waiting on
 Carter":
 
-- the larger-half filter (decision 58);
-- the training cutoff (decision 60);
+- a selling line wider than the buying line (decision 87), after step 0;
+- the cutoff date of paper portfolio C (decision 88.2), 2021-01-01
+  unless Carter says otherwise;
 - the F50 portfolio (decision 71.1);
-- a price floor in the investability filter (decision 71.3);
 - forwarding the upstream requests, the Foamex price check first
   (decision 73.1; TODO.md, "Upstream requests");
-- the two rules for other model families (decision 36);
-- which measure rules when the time-weighted return and the CAGR
-  disagree (decisions 72 and 85.1);
-- whether decision 70.1's caveat about the 2020 window still stands.
+- the two rules for other model families (decision 36).
 
 Also Carter's, from earlier sessions and not decisions:
 

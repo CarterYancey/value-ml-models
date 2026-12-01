@@ -68,7 +68,7 @@ uv run vml-predict experiments/models/<name>_deployment_<run_id> data/datasets/<
 uv run vml-analogues experiments/models/<name>_deployment_<run_id> data/datasets/<inference_dir> --pick 10
 
 # backtest a portfolio strategy over walk-forward bundles
-uv run vml-backtest experiments/portfolios/allprob_top25_5models.toml
+uv run vml-backtest experiments/portfolios/<your config>.toml
 
 # registered diagnostics (era-identifiability probe)
 uv run python scripts/run_diagnostic.py era-probe experiments/diagnostics/era_probe_raw_3y.toml

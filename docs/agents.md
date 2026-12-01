@@ -76,7 +76,7 @@ same commit as the decision log:
   until the action is done, and is then removed. The logbook records
   that it was done.
 - When a line of research is closed, add one line under "Closed lines
-  of research" saying what was closed and why, so that no session
+  of research" in findings.md saying what was closed and why, so that no session
   repeats it without a new reason.
 - A question put to Carter goes under "Waiting on Carter" until he
   answers. His answer becomes a decision like any other.

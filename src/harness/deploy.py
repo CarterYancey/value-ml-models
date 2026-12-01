@@ -399,7 +399,7 @@ def mark_picks(
     portfolio with that `weighting` would split one month's cash over
     the picks: `equal` gives each pick the same share; `marketcap`
     gives each pick its share of the picks' market capitalization,
-    `exp(log_marketcap)`, as `portfolio.strategy.BuyAndHoldTopK` does
+    `exp(log_marketcap)`, as `portfolio.strategy.pick_weights` does
     (a pick without a market cap gets 0). Without `pick` the ranking is
     returned unchanged."""
     if pick is None:

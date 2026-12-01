@@ -1,7 +1,7 @@
 """Signal guardrails and the end-to-end backtest on the miniature
 dataset + price panel: deployment bundles refused, dataset-version pins
-enforced, refits cached and validated, both legs under identical
-deposits, everything logged."""
+enforced, refits cached and validated, both legs from the same starting
+sum, everything logged."""
 
 import json
 
@@ -43,10 +43,10 @@ def _bt_config(bundle_dir, **overrides) -> BacktestConfig:
         "filters": [{"column": "book_to_market", "op": ">", "value": 0.0}],
         "investability": "none",
         "portfolio": {
-            "strategy": "buy_and_hold",
+            "strategy": "hold_top_k",
             "top_k": 2,
             "weighting": "score",
-            "monthly_cash": 1000.0,
+            "initial_cash": 100_000.0,
         },
         "execution": {"cost_bps": 10.0, "max_quote_age_days": 3},
     }
@@ -250,7 +250,7 @@ def test_sell_backtest_end_to_end(
         wf_bundle_dir,
         name="bt_sell",
         portfolio={"strategy": "sell_below_criteria", "top_k": 2,
-                   "weighting": "equal", "monthly_cash": 1000.0},
+                   "weighting": "equal", "initial_cash": 100_000.0},
         sell={"min_score": 1.5},
         window={"end": __import__("datetime").date(2017, 12, 31)},
     )
@@ -280,7 +280,7 @@ def test_sell_section_needs_a_selling_strategy(
     config = _bt_config(
         wf_bundle_dir, name="bt_sell_mismatch", sell={"min_score": 0.5}
     )
-    with pytest.raises(ConfigError, match="never sells"):
+    with pytest.raises(ConfigError, match="does not read one"):
         run_backtest(
             config,
             data_root=data_root,
@@ -372,12 +372,19 @@ def test_backtest_end_to_end_with_refits(
     assert (buys["shares"] % 1 == 0).all()
     assert buys["ticker"].notna().all()
     assert "score_wf_tree_3y_beat_spy" in buys.columns
-    # 66 monthly deposits (2016-01 .. 2021-06) into both legs
-    assert strategy.total_deposits == pytest.approx(66_000.0)
-    assert benchmark.total_deposits == pytest.approx(66_000.0)
+    # one starting sum in both legs, nothing added
+    assert strategy.initial_cash == benchmark.initial_cash == 100_000.0
+    # the benchmark is bought once; later buys only spend the remainder
+    bench_buys = benchmark.trades[benchmark.trades["side"] == "buy"]
+    assert (bench_buys["reason"] == "enter").sum() == 1
     assert list(strategy.monthly["date"]) == list(benchmark.monthly["date"])
     assert strategy.monthly["date"].iloc[-1] == pd.Timestamp("2021-06-30")
-    assert {"value_after_deposit", "costs"} <= set(strategy.monthly.columns)
+    assert {"return", "index", "costs"} <= set(strategy.monthly.columns)
+    # one return: the CAGR is the final value over the starting sum
+    years = (
+        strategy.monthly["date"].iloc[-1] - strategy.monthly["date"].iloc[0]
+    ).days / 365.25
+    ledger_cagr = (strategy.final_value / 100_000.0) ** (1 / years) - 1
     assert strategy.final_value > 0
     assert benchmark.final_value > 0
     assert strategy.total_costs > 0
@@ -404,6 +411,12 @@ def test_backtest_end_to_end_with_refits(
     assert "### Against the stocks they were chosen from" in report
     assert "vs_candidates" in report and "vs_peers" not in report
     metrics = json.loads(row["metrics_json"])
+    assert metrics["cagr"] == pytest.approx(ledger_cagr)
+    assert {"cagr_to_2020", "benchmark_cagr_to_2020",
+            "drawdown_from_2021"} <= set(metrics)
+    assert not {"twr_cagr", "mwr_annualized", "deposits"} & set(metrics)
+    assert "## By period" in report and "deposit schedules" not in report
+    assert "turnover:" in report
     assert "ref_vs_candidates_1y" in metrics
     assert "ref_candidates_excess_1y" in metrics
 
@@ -428,9 +441,7 @@ def test_frozen_policy_and_window_start(
     )
     # start is honored (2016 skipped), 2018 served by the frozen model
     assert summary["buy_years"] == [2017, 2018]
-    assert summary["strategy_result"].total_deposits == pytest.approx(
-        24_000.0
-    )
+    assert summary["strategy_result"].initial_cash == 100_000.0
     report = (
         tmp_path / "reports" / "backtest"
         / f"bt_frozen_{config.config_hash}.md"
@@ -528,7 +539,7 @@ def test_rank_sell_backtest_end_to_end(
         name="bt_rank_sell",
         signal={"combine": "mean_rank"},
         portfolio={"strategy": "sell_below_criteria", "top_k": 2,
-                   "weighting": "equal", "monthly_cash": 1000.0},
+                   "weighting": "equal", "initial_cash": 100_000.0},
         sell={"max_rank_pct": 0.34},
         window={"end": __import__("datetime").date(2017, 12, 31)},
     )
