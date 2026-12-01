@@ -233,8 +233,8 @@ shape how work is run.
 - **One heavy job at a time.** About 5 GB is the dataset frame, loaded
   before any model is fitted. A 16-fold forest run takes about 4.5
   minutes and peaks at about 6.5 GB. A LightGBM regressor on all rows
-  peaks near 8 GB. A backtest peaks at about 9.7 GB on
-  `dataset_v1.4.1` and at 4.4 to 5.9 GB on `dataset_v1.5.1` (10 GB when its refits are not cached), so
+  peaks near 8 GB. A backtest took about 9.7 GB on
+  `dataset_v1.4.1` before 2026-12-01 and now takes 4.4 to 5.9 GB on `dataset_v1.5.1` (10 GB when its refits are not cached), so
   nothing else may run beside a v1.5.1 backtest. On 2026-11-25 the
   sandbox died under an 11.6 GB backtest (decision 68). Measure a new
   kind of run on its own before putting it in a chain.
