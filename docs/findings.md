@@ -1,7 +1,6 @@
 # Findings
 
-What the project knows now, and where it stands. Terms such as *cell*,
-*look*, *p@20*, *base rate*, *lead* and *same-size peers* are defined
+What the project knows now, and where it stands. Terms are defined
 in [GLOSSARY.md](../GLOSSARY.md).
 
 ## What belongs in this file
@@ -18,8 +17,8 @@ in [GLOSSARY.md](../GLOSSARY.md).
   in a note under [notes/](notes/).
 - **It is rewritten, not appended to.** When a new result includes an
   older one, merge them. When a line of research closes, its conclusion
-  shrinks to one row of the table "Lines of research" and one line in
-  decisions.md, "Closed lines of research".
+  shrinks to one row of the table "Lines of research" or "Closed lines 
+  of research".
 - **It changes when a conclusion changes**, not when a sweep ends.
 
 **How to read the numbers.** Unless a line says otherwise, a number is
@@ -170,6 +169,57 @@ count needs restating before it is cited.
     trained without the snapshots after 2021 changes one of the ten
     November picks, and one trained without those after 2018 changes two
     (decision 60, [training cutoff](notes/2026-11-25-training-cutoff.md)).
+
+## Closed lines of research
+
+Each line was closed on the evidence named(from dated decisions). Reopening one needs a new
+decision that says what has changed.
+
+- **Parameter searches** for forests, LightGBM and XGBoost in cell C: no
+  draw beat the reference forest. (12.)
+- **Theory-led and fundamentals-only feature sets**: no set without the
+  risk ranks matches the 112 ranks; they cost losers without gaining
+  lead. Confirmed on `dataset_v1.5.1`. (13.1, 18, 78, 80.)
+- **A training-time liquidity floor** changes nothing for the ranks
+  forest. (13.1, 18.)
+- **Selection by calibrated confidence**: an honest calibrator for a
+  three-year label lags four years, and score levels track the market.
+  (20, 22, 44, 46.)
+- **The one-year "not a loser" cell**: the three-year forest picks
+  better one year ahead. (22.)
+- **A learned upside model** as a second leg. (21.4.)
+- **More second rankings on 2005 to 2020**: the factors were fixed
+  before the runs, and trying more on those years would be fitting
+  them. (8, 23.)
+- **`sector` as a model input**: same picks, same sectors, same
+  precision. (31.)
+- **Selection inside large caps**: no forest leads peers by more than
+  return on capital alone, and "beat SPY" is not learned with size held
+  fixed. (34.1.)
+- **A short leg or crash model**: the 12-month volatility rank predicts
+  a fall as well as the forest does. (39, 45.)
+- **The huber regressor**, as a candidate or as a leg, and its blend
+  with the forest. Its within-band skill among small stocks would need a
+  hedge the engine does not have. (40, 49.)
+- **Concentration and score weighting** (a monthly top 5, weights by
+  score). (42, 56.)
+- **The fallen-stock program** and its recovery label (doubling in
+  three years), in every universe, at every depth tried and with deeper
+  trees and LightGBM. Inside a fallen region the forest finds the stocks
+  that fall least. Only an upstream change would reopen it. (61 to 71.)
+- **The new columns of `dataset_v1.5.1`** (history, trend and 8-K event
+  counts) and its market-relative labels: nothing beats the control.
+  (75, 77.)
+- **The rare region of decision 80** (40% or more below the five-year
+  high, positive operating cash flow in 18 of 20 quarters): it is the
+  market's recovery, and every selection that buys it loses more often.
+  This closes that region only; the search for a better one is open
+  (85.3). (80.)
+- **The reversal forest** ("doubled without a crash" on the 112 ranks):
+  a lead over stocks that lose, with 38% losers. If a short-horizon
+  reversal model is ever wanted, it starts there. (80.6.)
+- **Emphasis weights, subspace forests and column sub-sampling** do not
+  change what a forest buys. (80.4.)
 
 ## Lines of research
 

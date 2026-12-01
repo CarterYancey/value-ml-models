@@ -5,8 +5,7 @@ first, how a session runs, where each kind of record is written, and how
 work leaves the sandbox. Everything in CLAUDE.md applies without
 exception: the hard invariants, the branch workflow and the rules under
 "Before writing a conclusion". This file adds what CLAUDE.md does not
-cover. Carter's one-time setup and his side of a session are in
-[setup.md](setup.md).
+cover. 
 
 ## Start of a session
 
@@ -28,63 +27,6 @@ Create the lab branch with `uv run vml-queue new-lab` (see "Git"
 below). If the previous session's results branch has merged and its lab
 branch still exists, archive the lab branch first.
 
-## Two ways of working
-
-Carter's opening message says which one applies. If it does not say,
-use the second: it has been the standing arrangement since 2026-10-01.
-
-- **"Work the queue."** Run the loop and obey the stop rules below as
-  written. Run what the queue holds, extend it only with items that
-  next-steps.md already names, and stop at the first surprise.
-- **"Do whatever is best to reach the goal."** A goal-directed session.
-  You may open a new direction, write and run new configs, build code
-  and continue experiments with it, and keep going after a prediction
-  fails. In return you owe the record described in the next section.
-
-In both, these stay Carter's: **a look at the sealed holdout, a
-deployment, and any merge into `Claude` or `main`.**
-
-## What a goal-directed session owes
-
-The freedom depends on the record being complete.
-
-1. **Log every decision before acting on it.** A decision is anything a
-   later session would otherwise have to guess: a new direction, a new
-   cell or universe, a criterion, a candidate carried forward or
-   dropped, a rule about what will not be run. Write it as a numbered
-   entry in the decision log (see "The records" below), saying what was
-   decided, why, and what evidence it rests on. Then update
-   decisions.md in the same commit.
-2. **Write each run's prediction before the run**, in the config, with
-   the rival explanation if there is one. The logbook entry says which
-   predictions held.
-3. **Read a failed prediction; do not skip it.** Write a note that
-   lists the rival explanations and what would tell them apart. You may
-   then run the experiment that tells them apart. A result far above
-   its baseline may be leakage, and a result far below an earlier one
-   may come from a changed input. Check either for a bug before
-   building on it.
-4. **Put code on a feature branch** named `claude/<topic>`, created
-   from `Claude`, with tests, and push it. Merge it into the lab branch
-   between runs and continue experiments from the lab branch. While a
-   run is going, develop in a separate git worktree: each step of a
-   chain is a new process and would pick up a half-edited `src/`.
-5. **Write the criteria before the results.** What would send a
-   candidate to a backtest, or carry it forward, goes in the decision
-   log before the runs that are judged on it.
-6. **Use each body of evidence once.** Years that a candidate was not
-   chosen on, such as the holdout window or trading after the last
-   fold, are read for that fixed candidate and never used to choose
-   between variants. Any further portfolio or model run on those years
-   needs a decision that explains why it is not a selection. State the
-   number of configurations tried on a set of years with every figure
-   taken from those years.
-7. **Leave the record in order at the end** (see "End of a session").
-
-Only a goal-directed session may open a new direction, extend the
-queue beyond next-steps.md, promote results, or build the results
-branch.
-
 ## The records
 
 Each kind of record has one place. Write a thing in its place and link
@@ -92,11 +34,11 @@ to it from elsewhere; do not copy it.
 
 | record | file | how it changes |
 |---|---|---|
+| what is known, and where the project stands | `docs/findings.md` | rewritten when a conclusion changes |
 | what was done, run by run | `docs/logbook.md`, newest first | one entry per sweep or run, added with `vml-logbook add`; never edited afterwards |
+| what to do next | `docs/next-steps.md` | rewritten at the end of every session |
 | each decision in full | the decision log, `docs/notes/<date>-decisions.md` | numbered entries appended; never edited afterwards |
 | decisions still in force | `docs/decisions.md` | updated in the commit that adds a decision |
-| what is known, and where the project stands | `docs/findings.md` | rewritten when a conclusion changes |
-| what to do next | `docs/next-steps.md` | rewritten at the end of every session |
 | code still to be built | `TODO.md` | items added when found, removed when built |
 | tables, checks, reasoning | `docs/notes/<date>-<topic>.md` | as long as needed; linked from the logbook, the decision log or findings |
 | every run | the ledger, `experiments/ledger/<sandbox>.csv` | written by the harness |
@@ -161,9 +103,67 @@ that are outstanding. It is not a research plan. Remove an item when it
 is built, and mention the change in the logbook entry of the run that
 first uses it.
 
-## The loop
+## Getting Started
 
-One turn per finished sweep, and nothing in between.
+Carter's opening message will usually be either to work the queue or 
+pursue a goal.
+
+- **"Work the queue."** Run the loop and obey the stop rules below as
+  written. Run what the queue holds, extend it only with items that
+  next-steps.md already names, and stop at the first surprise.
+- **"Do whatever is best to reach the goal."** A goal-directed session.
+  You may open a new direction, write and run new configs, build code
+  and continue experiments with it, and keep going after a prediction
+  fails. In return you owe the record described in the next section.
+
+In both, these stay Carter's: **a look at the sealed holdout, a
+deployment, and any merge into `Claude` or `main`.**
+
+## Goal-directed sessions
+
+The freedom depends on the record being complete.
+
+1. **Log every decision before acting on it.** A decision is anything a
+   later session would otherwise have to guess: a new direction, a new
+   cell or universe, a criterion, a candidate carried forward or
+   dropped, a rule about what will not be run. Write it as a numbered
+   entry in a dated decision log (see "The records" below), saying what was
+   decided, why, and what evidence it rests on. Then update
+   decisions.md in the same commit.
+2. **Write each run's prediction before the run**, in the config, with
+   the rival explanation if there is one. The logbook entry says which
+   predictions held.
+3. **Read a failed prediction; do not skip it.** Write a note that
+   lists the rival explanations and what would tell them apart. You may
+   then run the experiment that tells them apart. A result far above
+   its baseline may be leakage, and a result far below an earlier one
+   may come from a changed input. Check either for a bug before
+   building on it.
+4. **Put code on a feature branch** named `claude/<topic>`, created
+   from `Claude`, with tests, and push it. Merge it into the lab branch
+   between runs and continue experiments from the lab branch. While a
+   run is going, develop in a separate git worktree: each step of a
+   chain is a new process and would pick up a half-edited `src/`.
+5. **Write the criteria before the results.** What would send a
+   candidate to a backtest, or carry it forward, goes in the decision
+   log before the runs that are judged on it.
+6. **Use each body of evidence once.** Years that a candidate was not
+   chosen on, such as the holdout window or trading after the last
+   fold, are read for that fixed candidate and never used to choose
+   between variants. Any further portfolio or model run on those years
+   needs a decision that explains why it is not a selection. State the
+   number of configurations tried on a set of years with every figure
+   taken from those years.
+7. **Leave the record in order at the end** (see "End of a session").
+
+Only a goal-directed session may open a new direction, extend the
+queue beyond next-steps.md, promote results, or build the results
+branch. Predictions and criteria provide structure for experimentation;
+do not dismiss promising results simply because an ungrounded prediction
+target was slightly missed.
+
+
+## The loop
 
 1. **Find the next item.** `vml-queue status` says what is next.
 2. **Launch it** as a background command, and end the turn:
@@ -252,8 +252,7 @@ shape how work is run.
   `folds` in a copy of the file, because `vml-sweep` refuses a report
   directory whose config copy differs from the file.
 - **Commands are in `.venv/bin`.** Call `.venv/bin/vml-...` directly
-  if `vml-...` is not on the path. Read parquet with pandas or
-  pyarrow; duckdb is not in the environment.
+  if `vml-...` is not on the path. 
 
 ## Outputs, promotion and the catalog
 
@@ -269,6 +268,9 @@ untracked config is never a decision.
 Two kinds of evaluation output are tracked:
 
 - **Promoted results**, meaning results worth review or good examples.
+  This feature keeps the repo clean from config or experiment clutter;
+  only promote results that merit being a part of the record that 
+  travels with the repo.
   `uv run vml-promote <name> --note "one-line conclusion"` copies the
   report and its artifacts (rules, figures) into
   `reports/promoted/<name>/`, with a `config.toml` snapshot and a

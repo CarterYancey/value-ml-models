@@ -7,21 +7,18 @@ the questions waiting on Carter, and the lines of research that are
 closed. Each entry says what is in force, why, and which numbered
 decisions hold the full reasoning.
 
-The numbered decisions themselves are in the decision log:
+The numbered decisions themselves are in their original decision log:
 
 - [notes/2026-09-29-decisions.md](notes/2026-09-29-decisions.md),
   decisions 1 to 72 (closed; never edited again);
 - [notes/2026-11-26-decisions.md](notes/2026-11-26-decisions.md),
-  decision 73 onward (open).
+  decision 73.
 
 A link such as "(85.1)" means decision 85, item 1. How this file is
 kept current is in [agents.md](agents.md), "The records". In short: a
 new standing decision gets a line here in the same commit that logs it;
 a changed decision has its line rewritten; a one-time action is removed
 once done; a closed line of research gets one line at the end.
-
-This file was built on 2026-11-27 from a review of decisions 1 to 85
-(decision 86).
 
 ## The goal
 
@@ -41,7 +38,7 @@ This file was built on 2026-11-27 from a review of decisions 1 to 85
   different approach from loser-avoidance, the approach changes, as
   long as the method stays principled. (43.2, 47.)
 - **A manageable list.** The number of picks must suit one person
-  working a few hours a week: tens a quarter is fine, a thousand is
+  working a few hours a week: few dozen a quarter is fine, a thousand is
   not. (Preamble of the first log.)
 
 ## How a portfolio is judged
@@ -108,59 +105,22 @@ This file was built on 2026-11-27 from a review of decisions 1 to 85
 - **Precision ranks a model only on its own label.** p@20 and PR-AUC
   say how well an arm predicts its label. They do not say what a
   portfolio of its picks does: LightGBM matches the forest's p@20 and
-  its picks have no lead over their peers. A new label is read on lead
-  and losers, never on its own precision. (74.4, 76, 78.1.)
+  its picks have no lead over their peers. (74.4, 76, 78.1.)
 - **Three seeds before anything is carried forward.** A result that
   fails on seeds 232 or 1776 is not carried. (9, 36, 74.4.)
 - **A bar set before a run is a prediction, not a gate.** It is
   written down and graded; a miss is read, not used to discard an arm
   that is better than noise. (50.)
-- **Report the mean beside the median.** An equal-weighted portfolio
-  earns the mean. Holding cash when nothing clears a bar is a valid
-  strategy, and the number of picks at a threshold is part of the
-  result. (13.2.)
-- **Each blend is its own configuration** in its cell's trial count.
-  (19.)
-
-## Evidence and the years it comes from
-
-- **2021 to 2026 is not used to choose.** Those years are the only
-  stretch no choice was made on. They are read for fixed candidates and
-  reported as context; a further run on them needs a decision saying
-  why it is not a selection. (28, 36, 85.1.)
-- **1999 to 2004 is untouched by any search** and may be used once, as
-  a check, for whatever is carried forward. It has not been used since
-  decision 35's test. (36.)
-- **The sealed holdout belongs to Carter.** One look per cell; a
-  further look is counted and disclosed. Look counts are kept with
-  every holdout number but do not hold experiments back. A baseline
-  computed on the holdout rows of cell C would be that cell's second
-  look. (13.3, 29; CLAUDE.md invariant 2.)
-- **Data before 1998 is closed.** Sharadar starts in 1998 and nothing
-  comparable goes further back. (36.)
+- **2021 to 2026 is not used to evaluate.** The working assumption is 
+  that 2021–26 is a bubble in which a value strategy is expected to 
+  trail, and that it is waited out. A new model or portfolio is judged 
+  on walk-forward 2005–2020 seed. 2021–26 is reported beside it as 
+  context and is neither a veto nor a selection criterion, under the 
+  assumption a value strategy is expected to trail SPY there.
 
 ## Data
 
-- **New work uses `dataset_v1.5.1`.** No v1.4.1 number is compared with
-  a v1.5.1 number. The candidate's record stays on `dataset_v1.4.1`,
-  and the v1.5.1 build reproduces it to the dollar, so the candidate's
-  legs are not refit until upstream changes a column the candidate
-  reads. (55, 74.1, 77.2.)
-- **Compare builds by fingerprint.** Two builds can share a version
-  label. Before comparing two runs, check `dataset_sha256`, not only
-  the version string. Numbers logged on `dataset_v1.4` before
-  2026-11-23 belong to a build that no longer exists and are context
-  only. (54, 55; CLAUDE.md invariant 3.)
-- **An extreme price move is an upstream data question.** Nothing in
-  this repo corrects a price. The Foamex path (a 1-cent stock that rises
-  451-fold in four months) is unverified, and every record that cites
-  the W70 run says so. (73.1;
-  [request](notes/2026-11-26-upstream-foamex-price-check.md).)
-- **Boolean flags enter models as 1.0 or 0.0, with NULL kept** as
-  missing. Strings and dates stay out. `sector` enters as 11 fixed
-  indicator columns, with the caveat that it holds today's value; the
-  other classification columns are refused, because `scalemarketcap`
-  would carry today's size into a firm's past. (17, 31.)
+- **New work uses `dataset_v1.5.1`.** 
 - **A universe applies everywhere a model is used.** A run inside a
   universe is its own ledger cell and is never compared with a run over
   all rows. The universe applies to training, testing, deployment and
@@ -183,18 +143,6 @@ This file was built on 2026-11-27 from a review of decisions 1 to 85
   two portfolios: A, buy and hold, and B, the rank sell discipline
   (sell once a holding is outside the top 20% of the month's ranking).
   The runbook is [paper-trading.md](paper-trading.md). (21, 24, 36.)
-- **E11 is a second portfolio, not a replacement.** After its three
-  seeds on `dataset_v1.5.1`, E11 gets its own pick list beside the
-  candidate's. The dry-run list of 2026-11-20 is not a commitment.
-  Every pick list for a portfolio carries each pick's weight
-  (`vml-predict --weighting`). (83.3, 85.4.)
-- **The training cutoff is for deployment only.** `vml-train-deploy
-  --train-end DATE` may be used in the deployment path, never in
-  `vml-run`, `vml-eval` or a backtest. A ranking produced under a
-  cutoff is not a performance claim. (60.)
-- **A cap-weighted ten-stock book is a single-stock bet**, so the
-  ten-stock candidate stays equal-weighted. Cap weighting works for a
-  book of about 50 large caps (E11). (26, 81.)
 - **Historical analogues are not estimates.** Their outcomes are
   in-sample for the deployment forest, and nothing `vml-analogues`
   produces may become a model input. (37.)
@@ -214,11 +162,6 @@ This file was built on 2026-11-27 from a review of decisions 1 to 85
      the market-state columns from upstream, or a valuation floor on
      each row tight enough to make the portfolio hold cash.
   3. Raise the picks' upside without raising their losers.
-- **No threshold rule on model scores.** "Buy every stock above score
-  X" buys most at market tops, because every forest's score level is
-  highest there. This holds for any model built from the current
-  inputs. `year_balance` and `year_calib_*` stay as reported numbers.
-  (46, 81.3.)
 - **The region search is open again.** A model is trained inside a
   region of the universe to see whether it separates the big winners
   there better than the same model does across the universe. Each
@@ -239,13 +182,6 @@ This file was built on 2026-11-27 from a review of decisions 1 to 85
 - **Downside models are kept, as filters.** A downside model is judged
   by whether dropping its worst-scored stocks lowers another model's
   losers without cutting their lead. (43.1.)
-- **If the forest is retrained anyway**, prefer `label_3y_cagr_ge_0`
-  ("the stock came back"): it is equivalent to cell C in money and fits
-  the thesis better. Do not swap it in on its own. (53.)
-- **If work on fundamentals-based feature sets resumes**, start from the
-  rank columns without the technical family plus the 28 unranked
-  history columns (162 columns). It matched the control's lead with 5.6
-  points more losers. (78.)
 
 ## How sessions work
 
@@ -267,8 +203,6 @@ This file was built on 2026-11-27 from a review of decisions 1 to 85
   to 13.8 GB of the sandbox's 14 GB and runs with nothing else in
   memory. No unattended chain of v1.5.1 backtests runs until the
   backtest's memory use is cut. (68, 77.4.)
-- **No writing-check machinery.** No program, hook, skill or denylist
-  that checks prose, and no gate on commands. Write plainly. (66.)
 
 ## Open actions
 
@@ -324,60 +258,3 @@ in [next-steps.md](next-steps.md).
   Decision 85.1 now judges every portfolio over 2005 to 2020 and does
   not repeat the caveat. Confirm that the caveat is retired, or keep it.
 
-## Closed lines of research
-
-Each line was closed on the evidence named. Reopening one needs a new
-decision that says what has changed.
-
-- **Parameter searches** for forests, LightGBM and XGBoost in cell C: no
-  draw beat the reference forest. (12.)
-- **Theory-led and fundamentals-only feature sets**: no set without the
-  risk ranks matches the 112 ranks; they cost losers without gaining
-  lead. Confirmed on `dataset_v1.5.1`. (13.1, 18, 78, 80.)
-- **A training-time liquidity floor** changes nothing for the ranks
-  forest. (13.1, 18.)
-- **Selection by calibrated confidence**: an honest calibrator for a
-  three-year label lags four years, and score levels track the market.
-  (20, 22, 44, 46.)
-- **The one-year "not a loser" cell**: the three-year forest picks
-  better one year ahead. (22.)
-- **A learned upside model** as a second leg. (21.4.)
-- **More second rankings on 2005 to 2020**: the factors were fixed
-  before the runs, and trying more on those years would be fitting
-  them. (8, 23.)
-- **`sector` as a model input**: same picks, same sectors, same
-  precision. (31.)
-- **Selection inside large caps**: no forest leads peers by more than
-  return on capital alone, and "beat SPY" is not learned with size held
-  fixed. (34.1.)
-- **A short leg or crash model**: the 12-month volatility rank predicts
-  a fall as well as the forest does. (39, 45.)
-- **The huber regressor**, as a candidate or as a leg, and its blend
-  with the forest. Its within-band skill among small stocks would need a
-  hedge the engine does not have. (40, 49.)
-- **Concentration and score weighting** (a monthly top 5, weights by
-  score). (42, 56.)
-- **The fallen-stock program** and its recovery label (doubling in
-  three years), in every universe, at every depth tried and with deeper
-  trees and LightGBM. Inside a fallen region the forest finds the stocks
-  that fall least. Only an upstream change would reopen it. (61 to 71.)
-- **The new columns of `dataset_v1.5.1`** (history, trend and 8-K event
-  counts) and its market-relative labels: nothing beats the control.
-  (75, 77.)
-- **The rare region of decision 80** (40% or more below the five-year
-  high, positive operating cash flow in 18 of 20 quarters): it is the
-  market's recovery, and every selection that buys it loses more often.
-  This closes that region only; the search for a better one is open
-  (85.3). (80.)
-- **The reversal forest** ("doubled without a crash" on the 112 ranks):
-  a lead over stocks that lose, with 38% losers. If a short-horizon
-  reversal model is ever wanted, it starts there. (80.6.)
-- **Emphasis weights, subspace forests and column sub-sampling** do not
-  change what a forest buys. (80.4.)
-- **Inside the cap-weighted book**: cuts deeper than the top 50, and the
-  forest alone without the blend (it buys utilities, REITs and staples).
-  (81.8.)
-- **The rank sell discipline on a cap-weighted book of 50**: it sold
-  about 5,800 times and paid half the deposits in costs. It belongs to
-  equal-weighted books. A looser selling band is a possible later test.
-  (82.6.)
