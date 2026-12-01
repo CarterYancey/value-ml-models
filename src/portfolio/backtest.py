@@ -5,7 +5,7 @@ walk-forward model bundles and validate them against the config (same
 dataset version, walkforward scheme, probabilistic where the combination
 needs it); derive the buy window from the intersection of every bundle's
 fold years; simulate the strategy and the benchmark through the same
-engine from the same starting sum; write the report + artifacts; log the
+engine from the same starting sum and deposits; write the report + artifacts; log the
 run — completed or failed — to the results store under scheme
 ``backtest``, so strategy configurations count as trials like any other.
 """
@@ -30,7 +30,7 @@ from harness.runner import (
 )
 from portfolio.config import BacktestConfig
 from portfolio.crosssection import CrossSectionBuilder
-from portfolio.engine import run_simulation
+from portfolio.engine import deposit_schedule, run_simulation
 from portfolio.prices import (
     PricePanel,
     expensed_benchmark_source,
@@ -43,12 +43,14 @@ from portfolio.report import (
     buy_outcomes,
     cagr,
     candidate_outcomes,
+    deposit_schedule_table,
     headline_table,
     max_drawdown,
     period_table,
     reference_table,
     render_equity_plot,
     write_backtest_report,
+    xirr,
 )
 from portfolio.signals import (
     ModelSet,
@@ -353,6 +355,11 @@ def run_backtest(
             stock_source,
             evaluate_sells=sells,
         )
+        deposit = deposit_schedule(
+            config.monthly_cash, config.deposit_growth_per_year,
+            pd.Timestamp(buy_dates[0]),
+        )
+        contributes = config.monthly_cash > 0
         strategy_result = run_simulation(
             dates=dates,
             rebalance_dates=set(buy_dates),
@@ -363,6 +370,7 @@ def run_backtest(
             cost_bps=config.cost_bps,
             delist_after_days=config.delist_after_days,
             fractional_shares=config.fractional_shares,
+            deposit=deposit,
         )
 
         bench_source = expensed_benchmark_source(
@@ -385,16 +393,18 @@ def run_backtest(
 
         benchmark_result = run_simulation(
             dates=dates,
-            # bought once, in full, and held: what the starting sum would
-            # have become in the index, with nothing traded afterwards
-            rebalance_dates={buy_dates[0]},
+            # without deposits: bought once, in full, and held, what the
+            # starting sum would have become in the index. With deposits
+            # each one buys, in the run's own kind of shares
+            rebalance_dates=set(buy_dates) if contributes else {buy_dates[0]},
             initial_cash=config.initial_cash,
             price_source=bench_source,
             strategy=BuyAndHoldTopK(top_k=1, weighting="equal"),
             candidates_fn=bench_candidates,
             cost_bps=config.benchmark_cost_bps,
             delist_after_days=config.delist_after_days,
-            fractional_shares=True,
+            fractional_shares=config.fractional_shares or not contributes,
+            deposit=deposit,
         )
 
         # every artifact is stamped with the config hash: reruns of an
@@ -409,10 +419,14 @@ def run_backtest(
             benchmark_result,
             out_dir / f"{stem}_equity.png",
             f"{config.name} — strategy vs {panel.benchmark_name}, "
-            "the same starting sum",
+            + (
+                "identical monthly deposits" if contributes
+                else "the same starting sum"
+            ),
         )
         buy_frame = buy_outcomes(
-            strategy_result.trades, panel, valuation_end
+            strategy_result.trades, panel, valuation_end,
+            every_buy=strategy_result.has_contributions,
         )
         candidate_frame = candidate_outcomes(
             pd.concat(feed.candidate_log, ignore_index=True)
@@ -423,6 +437,12 @@ def run_backtest(
         )
         configurations_tried = _backtest_configurations_tried(
             store, config.dataset_version, config.config_hash
+        )
+        # the deposits spread differently (decision 84); no starting sum
+        schedule_table = (
+            deposit_schedule_table(strategy_result, benchmark_result)
+            if contributes and not config.initial_cash
+            else None
         )
         report_path = write_backtest_report(
             path=out_dir / f"{stem}.md",
@@ -441,19 +461,16 @@ def run_backtest(
             artifacts=artifacts,
             buy_outcome_frame=buy_frame,
             candidate_outcome_frame=candidate_frame,
+            schedule_table=schedule_table,
         )
 
         headline = headline_table(strategy_result, benchmark_result)
         metrics = {
-            "initial_cash": strategy_result.initial_cash,
             "final_value": strategy_result.final_value,
-            # rows before decision 87 carry `mwr_annualized` and
-            # `twr_cagr` instead: contributions made them differ
-            "cagr": cagr(strategy_result.monthly),
+            **_return_metrics(strategy_result, benchmark_result),
             "max_drawdown": max_drawdown(strategy_result.monthly["index"]),
             "costs_paid": strategy_result.total_costs,
             "benchmark_final_value": benchmark_result.final_value,
-            "benchmark_cagr": cagr(benchmark_result.monthly),
             "benchmark_max_drawdown": max_drawdown(
                 benchmark_result.monthly["index"]
             ),
@@ -466,9 +483,19 @@ def run_backtest(
                 for _, row in period_table(
                     strategy_result, benchmark_result
                 ).iterrows()
-                if row["key"] != "whole"
+                if row["key"] != "whole" and not contributes
                 for col in ("cagr", "benchmark_cagr", "drawdown",
                             "benchmark_drawdown")
+            },
+            # decision 84: the final value under other deposit schedules,
+            # from the time-weighted path (no re-run)
+            **{
+                f"{prefix}final_value_{row['key']}": row[leg]
+                for prefix, leg in (
+                    ("", "strategy"), ("benchmark_", "benchmark")
+                )
+                if schedule_table is not None
+                for _, row in schedule_table.iterrows()
             },
             **_buy_outcome_metrics(buy_frame),
             **_reference_metrics(buy_frame, candidate_frame),
@@ -503,6 +530,30 @@ def run_backtest(
             }
         )
         raise
+
+
+def _return_metrics(strategy, benchmark) -> dict:
+    """The return columns of a ledger row. A run without deposits has one
+    return, `cagr`. A run with deposits has two, under the names such
+    rows have always had (`mwr_annualized`, `twr_cagr`), so the two kinds
+    of run never share a column (decision 91)."""
+    if strategy.has_contributions:
+        return {
+            "deposits": strategy.total_deposits,
+            **(
+                {"initial_cash": strategy.initial_cash}
+                if strategy.initial_cash else {}
+            ),
+            "mwr_annualized": xirr(strategy.cashflows),
+            "twr_cagr": cagr(strategy.monthly),
+            "benchmark_mwr_annualized": xirr(benchmark.cashflows),
+            "benchmark_twr_cagr": cagr(benchmark.monthly),
+        }
+    return {
+        "initial_cash": strategy.initial_cash,
+        "cagr": cagr(strategy.monthly),
+        "benchmark_cagr": cagr(benchmark.monthly),
+    }
 
 
 def _buy_outcome_metrics(buy_frame: pd.DataFrame) -> dict:

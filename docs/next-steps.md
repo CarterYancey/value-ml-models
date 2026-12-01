@@ -25,8 +25,10 @@ file before it ends. The reasons behind the order are in
 The backtest has no contributions any more, and the portfolio holds the
 month's top N (decision 87). Every backtest figure written before that
 date comes from the old template and is not comparable with a new run.
-A portfolio config is copied under a new name, without `monthly_cash`,
-with `strategy = "hold_top_k"` and `initial_cash`. Carter answered five
+Contributions and `buy_and_hold` stay available (decision 91): a config
+of the present template sets `strategy = "hold_top_k"` and
+`initial_cash`, and leaves `monthly_cash` at 0. An old config is copied
+under a new name, never edited. Carter answered five
 open questions (decision 88).
 
 ## The order of work
@@ -170,6 +172,12 @@ Also Carter's, from earlier sessions and not decisions:
 
 Questions worth an experiment some day. None is in the plan.
 
+- **A second model that sells** (Carter's idea, decision 91.4): sell a
+  holding that a bankruptcy or crash model ranks in its top K, even when
+  the buying model still ranks it in the top N. Needs the engine work in
+  TODO.md, "Backtest engine". A first reading needs no engine: over
+  recorded trades, how much did the holdings that fell hardest lose,
+  and did a crash model's fold scores rank them high before they fell?
 - Why worst rank selects better and earns less: smaller stocks, holding
   past three years, or the 2008 fall (decision 51). Low priority.
 - Why the screen is about 0.02 a year harsher on blends with momentum

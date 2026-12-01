@@ -1,11 +1,11 @@
 """The portfolio simulation loop: dates, cash flows, execution, valuation.
 
 Deliberately strategy- and signal-agnostic: the engine is handed a
-trading calendar, a starting sum, a price source, a strategy, and a
+trading calendar, a starting sum and optional deposits, a price source, a strategy, and a
 `candidates_fn` that produces the scored candidate list for a rebalance
 date. The benchmark leg runs through this same engine with a one-asset
 candidate list, so strategy and benchmark are measured by *identical*
-accounting — same starting sum, same valuation dates, same cost and
+accounting — same money in, same valuation dates, same cost and
 share mechanics.
 
 Accounting conventions (all disclosed in reports):
@@ -24,18 +24,21 @@ Accounting conventions (all disclosed in reports):
   proceeds sit in cash until the next rebalance.
 - Positions carry their cash cost basis (buy gross + buy costs), so
   every sell reports realized profit net of both sides' costs.
-- The whole sum is invested from the first date and nothing is added or
-  taken out (decision 87), so one return describes the run: the final
-  value over the starting sum, annualized, is the CAGR. Each date's
-  `return` is its value before that date's trades over the value before
-  the previous date's trades, so a trade's cost falls in the period it
-  opens. The last valuation date never trades: a purchase on it could
-  only pay a cost.
+- Without deposits (the template of record, decision 87) one return
+  describes the run: the final value over the starting sum, annualized,
+  is the CAGR, and the last valuation date never trades, since a
+  purchase on it could only pay a cost. With deposits (decision 91: the
+  accounting of the old template, unchanged) every rebalance date
+  receives one and trades, the last included.
+- Each date's `return` is its value before that date's trades over the
+  previous date's value before its trades plus its deposit, so a deposit
+  is an external flow and a trade's cost falls in the period it opens.
+  `index` chains the returns.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import math
 
@@ -56,10 +59,11 @@ class Position:
 
 @dataclass
 class SimulationResult:
-    #: one row per valuation date: cash, holdings_value, total_value
-    #: (after trades and costs), costs (paid this date), return (since
-    #: the previous date, None on the first), index (value before this
-    #: date's trades over the starting sum), n_held
+    #: one row per valuation date: deposit, cash, holdings_value,
+    #: total_value (after trades and costs), costs (paid this date),
+    #: return (since the previous date, deposits excluded, None on the
+    #: first), index (the returns chained from 1; without deposits, the
+    #: value before this date's trades over the starting sum), n_held
     monthly: pd.DataFrame
     #: one row per executed order (buys and sells, forced liquidations
     #: included): ticker, shares, price, gross, cost; buys carry the
@@ -71,6 +75,14 @@ class SimulationResult:
     initial_cash: float
     total_costs: float
     final_value: float
+    #: every deposit after the starting sum
+    total_deposits: float = 0.0
+    #: (date, amount) of the money put in, negative, and the final value
+    cashflows: list[tuple[pd.Timestamp, float]] = field(default_factory=list)
+
+    @property
+    def has_contributions(self) -> bool:
+        return self.total_deposits > 0
 
 
 def run_simulation(
@@ -84,10 +96,13 @@ def run_simulation(
     cost_bps: float,
     delist_after_days: int,
     fractional_shares: bool = False,
+    deposit: float | Callable[[pd.Timestamp], float] = 0.0,
 ) -> SimulationResult:
     """Run one portfolio leg over `dates` (ascending valuation dates;
-    those in `rebalance_dates`, except the last date, also trade),
-    starting from `initial_cash` with no later contribution.
+    those in `rebalance_dates` also trade, the last date only when there
+    are deposits), starting from `initial_cash`. `deposit` is added on
+    every rebalance date: a flat amount, or a callable of the date (see
+    `deposit_schedule`).
     `candidates_fn(date, held_assets) -> (candidates, held_review,
     diagnostics)` supplies the scored, filtered, priced candidate frame
     (columns at least `asset`, `combined_score`, `price`; `ticker` and
@@ -106,7 +121,13 @@ def run_simulation(
     trade_rows: list[dict] = []
     rebalance_rows: list[dict] = []
     total_costs = 0.0
+    total_deposits = 0.0
+    contributes = callable(deposit) or float(deposit) > 0
+    cashflows: list[tuple[pd.Timestamp, float]] = []
+    if dates and cash:
+        cashflows.append((dates[0], -cash))
     prev_value: float | None = None
+    index = 1.0
 
     for when in dates:
         costs_today = 0.0
@@ -156,9 +177,16 @@ def run_simulation(
         period_return = None
         if prev_value is not None and prev_value > 0:
             period_return = v_pre / prev_value - 1.0
+            index *= 1.0 + period_return
 
-        # 4. rebalance
-        if when in rebalance_dates and when != dates[-1]:
+        # 4. deposit and rebalance
+        flow = 0.0
+        if when in rebalance_dates and (contributes or when != dates[-1]):
+            if contributes:
+                flow = float(deposit(when) if callable(deposit) else deposit)
+                cash += flow
+                total_deposits += flow
+                cashflows.append((when, -flow))
             candidates, held_review, diagnostics = candidates_fn(
                 when, list(positions)
             )
@@ -220,18 +248,21 @@ def run_simulation(
         monthly_rows.append(
             {
                 "date": when,
+                "deposit": flow,
                 "cash": cash,
                 "holdings_value": holdings_value,
                 "total_value": v_post,
                 "costs": costs_today,
                 "return": period_return,
-                "index": v_pre / float(initial_cash),
+                "index": index,
                 "n_held": len(positions),
             }
         )
-        prev_value = v_pre
+        prev_value = v_pre + flow
 
     final_value = monthly_rows[-1]["total_value"] if monthly_rows else 0.0
+    if monthly_rows:
+        cashflows.append((monthly_rows[-1]["date"], final_value))
     return SimulationResult(
         monthly=pd.DataFrame(monthly_rows),
         trades=pd.DataFrame(trade_rows),
@@ -239,6 +270,8 @@ def run_simulation(
         initial_cash=float(initial_cash),
         total_costs=total_costs,
         final_value=final_value,
+        total_deposits=total_deposits,
+        cashflows=cashflows,
     )
 
 
@@ -353,3 +386,19 @@ def _execute(
 
     raise ValueError(f"unknown order side {order.side!r}")
 
+
+def deposit_schedule(
+    monthly_cash: float, growth_per_year: float, origin: pd.Timestamp
+) -> float | Callable[[pd.Timestamp], float]:
+    """The deposit for a buy date: `monthly_cash` grown at
+    `growth_per_year` since `origin` (compounded continuously by elapsed
+    years), or the flat amount when the growth is zero (decision 84)."""
+    if not growth_per_year:
+        return float(monthly_cash)
+    origin = pd.Timestamp(origin)
+
+    def deposit(when: pd.Timestamp) -> float:
+        years = (pd.Timestamp(when) - origin) / pd.Timedelta(days=365.25)
+        return float(monthly_cash) * (1.0 + float(growth_per_year)) ** years
+
+    return deposit

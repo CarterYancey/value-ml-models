@@ -94,8 +94,11 @@ class BacktestConfig:
     strategy: str = "hold_top_k"
     top_k: int = 25
     weighting: str = "score"
-    #: the sum both legs start with; nothing is added later (decision 87)
+    #: the sum both legs start with
     initial_cash: float = 10_000.0
+    #: added to both legs on every rebalance date; 0 = one starting sum
+    #: and no contributions, the template of record (decisions 87, 91)
+    monthly_cash: float = 0.0
     #: `hold_top_k` only: a holding is kept while among the first this
     #: many candidates (None = the buying line, `top_k`); decision 89
     sell_top_k: int | None = None
@@ -131,6 +134,9 @@ class BacktestConfig:
     start: date | None = None
     end: date | None = None
     valuation_end: date | None = None
+    #: the monthly deposit grows at this yearly rate from the first buy
+    #: date (0 = the flat schedule); decision 84
+    deposit_growth_per_year: float = 0.0
 
     @classmethod
     def from_file(cls, path: str | Path) -> "BacktestConfig":
@@ -272,27 +278,22 @@ class BacktestConfig:
         top_k = int(pf.get("top_k", 25))
         if top_k < 1:
             raise ConfigError(f"backtest config {source}: top_k must be >= 1")
-        # decision 87: refused by name rather than ignored, so a config
-        # written for the old engine never runs as something else
-        for key in ("monthly_cash", "deposit_growth_per_year"):
-            if key in pf or key in raw.get("window", {}):
-                raise ConfigError(
-                    f"backtest config {source}: {key} was removed with the "
-                    "contributions (decision 87). The run starts with "
-                    "[portfolio] initial_cash. A config that has run is "
-                    "never edited: copy it under a new name"
-                )
         strategy = str(pf.get("strategy", "hold_top_k"))
-        if strategy == "buy_and_hold":
+        # decision 91: contributions are an option of a config, off by
+        # default. A config that states a monthly deposit and no starting
+        # sum is one written before decision 87, which started with none.
+        monthly_cash = float(pf.get("monthly_cash", 0.0))
+        if monthly_cash < 0:
             raise ConfigError(
-                f"backtest config {source}: strategy 'buy_and_hold' needs "
-                "contributions to buy with and was removed with them "
-                "(decision 87); use 'hold_top_k' or 'sell_below_criteria'"
+                f"backtest config {source}: monthly_cash must be >= 0"
             )
-        initial_cash = float(pf.get("initial_cash", 10_000.0))
-        if initial_cash <= 0:
+        initial_cash = float(
+            pf.get("initial_cash", 0.0 if monthly_cash else 10_000.0)
+        )
+        if initial_cash < 0 or not (initial_cash or monthly_cash):
             raise ConfigError(
-                f"backtest config {source}: initial_cash must be > 0"
+                f"backtest config {source}: initial_cash must be > 0 (or "
+                "0 beside a positive monthly_cash)"
             )
         sell_top_k = pf.get("sell_top_k")
         if sell_top_k is not None:
@@ -377,6 +378,7 @@ class BacktestConfig:
             top_k=top_k,
             weighting=weighting,
             initial_cash=initial_cash,
+            monthly_cash=monthly_cash,
             sell_top_k=sell_top_k,
             max_per_group=max_per_group,
             group_column=group_column,
@@ -391,11 +393,19 @@ class BacktestConfig:
             start=_date("start"),
             end=_date("end"),
             valuation_end=_date("valuation_end"),
+            deposit_growth_per_year=float(
+                window.get("deposit_growth_per_year", 0.0)
+            ),
         )
         if config.benchmark_expense_bps_per_year < 0:
             raise ConfigError(
                 f"backtest config {source}: benchmark_expense_bps_per_year "
                 "must be >= 0"
+            )
+        if config.deposit_growth_per_year <= -1.0:
+            raise ConfigError(
+                f"backtest config {source}: deposit_growth_per_year must be "
+                "greater than -1"
             )
         if config.max_staleness_days < 1:
             raise ConfigError(
@@ -428,6 +438,15 @@ class BacktestConfig:
             added["benchmark_expense_bps_per_year"] = (
                 self.benchmark_expense_bps_per_year
             )
+        # decision 84: hashed only when set, like the expense ratio
+        if self.deposit_growth_per_year:
+            added["deposit_growth_per_year"] = self.deposit_growth_per_year
+        # each is hashed only when there is one, so configs from before
+        # decision 87 (deposits) and after it (a starting sum) keep theirs
+        if self.initial_cash:
+            added["initial_cash"] = self.initial_cash
+        if self.monthly_cash:
+            added["monthly_cash"] = self.monthly_cash
         if self.sell_top_k is not None:
             added["sell_top_k"] = self.sell_top_k
         if self.max_per_group is not None:
@@ -465,7 +484,6 @@ class BacktestConfig:
             "strategy": self.strategy,
             "top_k": self.top_k,
             "weighting": self.weighting,
-            "initial_cash": self.initial_cash,
             "cost_bps": self.cost_bps,
             "benchmark_cost_bps": self.benchmark_cost_bps,
             "max_quote_age_days": self.max_quote_age_days,

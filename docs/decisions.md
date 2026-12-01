@@ -12,7 +12,10 @@ The numbered decisions themselves are in their original decision log:
 - [notes/2026-09-29-decisions.md](notes/2026-09-29-decisions.md),
   decisions 1 to 72 (closed; never edited again);
 - [notes/2026-11-26-decisions.md](notes/2026-11-26-decisions.md),
-  decisions 73 onward.
+  decisions 73 to 86 (closed);
+- [notes/2026-12-01-decisions.md](notes/2026-12-01-decisions.md),
+  decisions 87 onward. Each day's decisions go in a file of that day's
+  date (91.3).
 
 A link such as "(85.1)" means decision 85, item 1. How this file is
 kept current is in [agents.md](agents.md), "The records". In short: a
@@ -57,7 +60,7 @@ once done; a closed line of research gets one line at the end.
   open to challenge, and every portfolio is measured on both periods for
   that reason. (70.1, 85.1, 88.4.)
 - **The backtest template.** One starting sum in both legs and no later
-  contribution. The portfolio holds the month's top N (`hold_top_k`): a
+  contribution (`monthly_cash = 0`, the default). The portfolio holds the month's top N (`hold_top_k`): a
   holding is sold only when it leaves the list, the cash buys the new
   picks towards their target weights, and what stays is neither sold nor
   trimmed. 35 basis points a side, inside Carter's liquidity floor
@@ -73,8 +76,12 @@ once done; a closed line of research gets one line at the end.
   each report's caveats. (72, 73.3, 84.4, 87.1.)
 - **Old and new backtests are not compared.** A report written before
   decision 87 had monthly deposits, a money-weighted `cagr` and a
-  portfolio that never sold. Its config is refused by the engine: copy
-  it under a new name to run it again. (87.4, 87.5.)
+  portfolio that never sold. (87.4.)
+- **Nothing implemented is removed.** Contributions, deposit schedules
+  and `buy_and_hold` stay in the engine, off by default, and every
+  earlier config loads with its hash unchanged. A new strategy is added
+  beside the earlier ones. A run with deposits is compared only with
+  others of its kind. (91.1, 91.2.)
 
 ## How a model or a selection is judged
 
@@ -210,7 +217,10 @@ once done; a closed line of research gets one line at the end.
 - **The records layout.** Decisions are logged in the dated decision
   log and summarized here; findings.md says what is known; next-steps.md
   says what to do next; TODO.md lists code still to build; agents.md is
-  the agent's manual and setup.md is Carter's. (73.2, 86.)
+  the agent's manual and setup.md is Carter's. A decision goes in the
+  log file of the day it is made, never in an earlier day's. "Where the
+  project stands" in findings.md is always current and has no date.
+  (73.2, 86, 91.3.)
 - **Lab branches.** Created from `origin/Claude` with `vml-queue
   new-lab`, never from another lab branch, and archived with `vml-queue
   archive-lab --delete` once the session's results branch has merged.
