@@ -760,8 +760,8 @@ def write_backtest_report(
         dropped = int((reasons == LEFT_TOP_K).sum())
     if config.strategy == "hold_top_k":
         coverage_lines.append(
-            f"- holdings sold because they left the month's top "
-            f"{config.top_k}: {dropped}"
+            "- holdings sold because they fell below the selling line "
+            f"({config.sell_top_k or config.top_k}): {dropped}"
         )
     if n_months:
         coverage_lines.append(
@@ -798,7 +798,13 @@ def write_backtest_report(
     if config.strategy == "hold_top_k":
         sell_lines.append(
             "- a holding is sold once it is no longer among the month's "
-            f"top {config.top_k}; one that still is, is never sold or "
+            + (
+                f"first {config.sell_top_k} candidates (the selling line; "
+                f"{config.top_k} places are filled)"
+                if config.sell_top_k is not None
+                else f"top {config.top_k}"
+            )
+            + "; one that still is, is never sold or "
             "trimmed, so weights drift. Cash buys the new picks towards "
             "their target weights first, then tops up holdings below "
             "theirs"
@@ -921,8 +927,9 @@ def write_backtest_report(
         f"`model_update = \"{config.model_update}\"` (see the bundle "
         "list below)",
         f"- both legs start with {_money(config.initial_cash)} on the "
-        "first trading day and receive nothing more; rebalances fall on "
-        "the first trading day of each month",
+        "first trading day and receive nothing more; the strategy trades "
+        "on the first trading day of each month, the benchmark is bought "
+        "once, in fractional shares, and held",
         "",
         "**These are simulated, cost-adjusted paper results under the "
         "assumptions below — not live performance.** Scores come from "

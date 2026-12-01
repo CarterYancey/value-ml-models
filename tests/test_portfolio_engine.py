@@ -433,3 +433,49 @@ def test_yearly_table_counts_a_month_in_the_year_it_starts_in():
     assert row["benchmark"] == pytest.approx(0.9 * 1.25 - 1.0)
     assert row["excess"] == pytest.approx(0.8 * 1.5 - 0.9 * 1.25)
     assert table.loc["2023", "strategy"] == pytest.approx(-0.10)
+
+
+# ------------------------------------------------------------ selling line
+
+
+def _orders(strategy, candidates, positions, cash):
+    sells = strategy.sell_orders(D2, candidates, _NO_REVIEW, dict(positions))
+    gone = {o.asset for o in sells}
+    left = {a: n for a, n in positions.items() if a not in gone}
+    return gone, strategy.orders(D2, candidates, cash, left)
+
+
+def test_a_wider_selling_line_keeps_a_holding_in_its_place():
+    strategy = HoldTopK(2, "equal", sell_top_k=3)
+    candidates = _frame({"A": 10.0, "B": 10.0, "C": 10.0, "D": 10.0})
+    # C is third: below the buying line, inside the selling line. It is
+    # kept and occupies a place, so only A is bought, not A and B
+    gone, buys = _orders(strategy, candidates, {"C": 50.0, "D": 50.0}, 500.0)
+    assert gone == {"D"}
+    assert [(o.asset, o.reason) for o in buys] == [("A", "enter")]
+    assert buys[0].cash_amount == pytest.approx(500.0)
+    # a book already full buys nothing new and is not trimmed
+    gone, buys = _orders(strategy, candidates, {"B": 50.0, "C": 50.0}, 0.0)
+    assert gone == set() and buys == []
+
+
+def test_the_selling_line_respects_the_cap_over_the_whole_book():
+    strategy = HoldTopK(2, "equal", max_per_group=1, sell_top_k=3)
+    candidates = _frame(
+        {"A": 10.0, "B": 10.0, "C": 10.0, "D": 10.0},
+        group=["x", "x", "x", "y"],
+    )
+    # holding B of group x fills that group: A, though best, is skipped
+    gone, buys = _orders(strategy, candidates, {"B": 50.0}, 500.0)
+    assert gone == set()
+    assert [o.asset for o in buys] == ["D"]
+    # D is fourth, below the line of three, but it is this month's second
+    # pick under the cap: a stock the rule would buy is not sold
+    gone, _ = _orders(strategy, candidates, {"D": 50.0}, 0.0)
+    assert gone == set()
+
+
+def test_the_selling_line_defaults_to_the_buying_line():
+    candidates = _frame({"A": 10.0, "B": 10.0, "C": 10.0})
+    gone, _ = _orders(HoldTopK(2, "equal"), candidates, {"C": 50.0}, 0.0)
+    assert gone == {"C"}

@@ -248,8 +248,6 @@ in [next-steps.md](next-steps.md).
   to wait until a holding has fallen further, say outside the top 30?
   The first run under the new template measures the cost; nothing is
   changed before Carter answers.
-- **The cutoff date of paper portfolio C** (88.2): 2021-01-01 unless
-  Carter says otherwise.
 - **The F50 portfolio** (71.1). Whether the portfolio of fallen stocks
   runs beside the candidate. It beat SPY before 2021 at three seeds by
   0.3 to 0.6 points of CAGR, with a drawdown of −58%, and is far behind

@@ -36,9 +36,6 @@ The old file, with every completed item and the session-by-session
       the valuation floor of next-steps step 2, because without a cap a
       thin list takes the whole portfolio and no cash is held. It must
       say whether a holding that grows past the cap is trimmed.
-- [ ] A selling line wider than the buying line in `hold_top_k` (buy the
-      top 10, sell once outside the top 30, say). Waits on Carter
-      (decision 87; docs/decisions.md).
 - [ ] Other strategies behind the `Strategy` interface: a periodic full
       rebalance, stop-loss and trailing-stop sells, partial trimming.
 - [ ] Realism, the part of the first audit not yet built (decisions 83.2

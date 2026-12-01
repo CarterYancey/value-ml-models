@@ -145,20 +145,58 @@ class HoldTopK(BuyAndHoldTopK):
     picks, each towards its target weight of the whole portfolio and
     all scaled down alike when the cash falls short. What is left tops up
     holdings below their target. With fewer than K picks the weights
-    spread over the picks there are; with none, the book is cash."""
+    spread over the picks there are; with none, the book is cash.
+
+    `sell_top_k` is a selling line wider than the buying line (decision
+    89): a holding is kept while it is among the month's first
+    `sell_top_k` candidates, or no lower than the last pick when the
+    group cap pushes the picks below that. A kept holding occupies one
+    of the K places, so only the places left are filled, best candidate
+    first, with the group cap counted over the whole book."""
+
+    def __init__(
+        self,
+        top_k: int,
+        weighting: str,
+        max_per_group: int | None = None,
+        sell_top_k: int | None = None,
+    ):
+        super().__init__(top_k, weighting, max_per_group)
+        self.sell_top_k = None if sell_top_k is None else int(sell_top_k)
+
+    def _keepers(self, candidates: pd.DataFrame) -> set:
+        """The assets a holding may be and stay."""
+        if candidates.empty:
+            return set()
+        picks = capped_top_k(candidates, self.top_k, self.max_per_group)
+        if self.sell_top_k is None:
+            return set(picks["asset"])
+        line = self.sell_top_k
+        if not picks.empty:
+            last = int(candidates.index.get_indexer([picks.index[-1]])[0])
+            line = max(line, last + 1)
+        return set(candidates["asset"].head(line))
+
+    def _book(self, candidates: pd.DataFrame, positions: dict) -> pd.DataFrame:
+        """The month's target book: what is held, then the best
+        candidates for the places left."""
+        if self.sell_top_k is None:
+            return capped_top_k(candidates, self.top_k, self.max_per_group)
+        held = candidates["asset"].map(
+            lambda a: positions.get(a, 0.0) > 0
+        ).astype(bool)
+        # held first (stable), so they take their places and their
+        # group's share of the cap before any newcomer does
+        ordered = pd.concat([candidates[held], candidates[~held]])
+        kept = candidates[held]
+        if len(kept) >= self.top_k:
+            return kept
+        return capped_top_k(ordered, self.top_k, self.max_per_group)
 
     def sell_orders(
         self, date, candidates: pd.DataFrame, held_review, positions: dict
     ) -> list[Order]:
-        keep = (
-            set()
-            if candidates.empty
-            else set(
-                capped_top_k(candidates, self.top_k, self.max_per_group)[
-                    "asset"
-                ]
-            )
-        )
+        keep = self._keepers(candidates)
         return [
             Order(asset=a, side="sell", shares=n, reason=LEFT_TOP_K)
             for a, n in positions.items()
@@ -170,7 +208,7 @@ class HoldTopK(BuyAndHoldTopK):
     ) -> list[Order]:
         if cash <= 0 or candidates.empty:
             return []
-        picks = capped_top_k(candidates, self.top_k, self.max_per_group)
+        picks = self._book(candidates, positions)
         weights = pick_weights(picks, self.weighting)
         if weights is None:
             return []
@@ -243,12 +281,18 @@ STRATEGIES = {
 
 
 def build_strategy(
-    name: str, top_k: int, weighting: str, max_per_group: int | None = None
+    name: str,
+    top_k: int,
+    weighting: str,
+    max_per_group: int | None = None,
+    sell_top_k: int | None = None,
 ):
     if name not in STRATEGIES:
         raise ConfigError(
             f"unknown strategy {name!r}; available: {sorted(STRATEGIES)}"
         )
+    if name == "hold_top_k":
+        return HoldTopK(top_k, weighting, max_per_group, sell_top_k)
     return STRATEGIES[name](
         top_k=top_k, weighting=weighting, max_per_group=max_per_group
     )

@@ -41,17 +41,26 @@ class CrossSectionBuilder:
     #: labels and sample weights are outcomes and never enter a screen
     GROUPS = ("key_meta", "features", "ranks", "sector_ranks")
 
-    def __init__(self, dataset: Dataset, max_staleness_days: int):
+    def __init__(
+        self,
+        dataset: Dataset,
+        max_staleness_days: int,
+        columns: set[str] | None = None,
+    ):
+        """`columns` names what the caller reads (bundle inputs, filter,
+        group and size columns); the key columns always come along, and
+        None keeps every column of `GROUPS`. Names outside `GROUPS` are
+        dropped, so a label can never enter this way."""
         self.dataset = dataset
         self.max_staleness_days = int(max_staleness_days)
-        columns = [c for g in self.GROUPS for c in dataset.columns(g)]
+        wanted = [c for g in self.GROUPS for c in dataset.columns(g)]
+        if columns is not None:
+            keys = set(dataset.columns("key_meta"))
+            wanted = [c for c in wanted if c in columns or c in keys]
         # a column projection, never the full frame: the 390-column
         # dataset costs over 10 GB in pandas and the backtest ran at the
         # edge of the sandbox's memory until 2026-11-25 (decision 68)
-        projected = dataset.frame(columns)
-        median = projected.loc[
-            projected["snapshot_kind"] == "median", columns
-        ].copy()
+        median = dataset.median_frame(wanted)
         median["snapshot_date"] = pd.to_datetime(median["snapshot_date"])
         quarter = pd.to_datetime(median["quarter"])
         median["_quarter_end"] = (

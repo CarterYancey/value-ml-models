@@ -66,6 +66,9 @@ class PricePanel:
                 f"{self.root}/manifest.json lacks fields {absent}"
             )
         self._prices = self._load_prices()
+        self._permatickers = set(
+            int(p) for p in self._prices["permaticker"].unique()
+        )
         self._benchmark = self._load_benchmark()
         self._by_stock: dict[int, pd.Series] = {}
         self._grouped = False
@@ -144,7 +147,7 @@ class PricePanel:
 
     @property
     def permatickers(self) -> set[int]:
-        return set(int(p) for p in self._prices["permaticker"].unique())
+        return self._permatickers
 
     def series(self, permaticker: int) -> pd.Series | None:
         """The stock's full adjusted-close series (date-indexed,
@@ -159,6 +162,8 @@ class PricePanel:
                     index=pd.DatetimeIndex(grp["date"]),
                 )
             self._grouped = True
+            # the split-out series are a full copy; keep one, not two
+            self._prices = None
         return self._by_stock.get(int(permaticker))
 
     def month_first_trading_days(

@@ -148,8 +148,6 @@ Listed with their reasons in [decisions.md](decisions.md), "Waiting on
 Carter":
 
 - a selling line wider than the buying line (decision 87), after step 0;
-- the cutoff date of paper portfolio C (decision 88.2), 2021-01-01
-  unless Carter says otherwise;
 - the F50 portfolio (decision 71.1);
 - forwarding the upstream requests, the Foamex price check first
   (decision 73.1; TODO.md, "Upstream requests");

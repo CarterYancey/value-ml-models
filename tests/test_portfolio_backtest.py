@@ -374,9 +374,14 @@ def test_backtest_end_to_end_with_refits(
     assert "score_wf_tree_3y_beat_spy" in buys.columns
     # one starting sum in both legs, nothing added
     assert strategy.initial_cash == benchmark.initial_cash == 100_000.0
-    # the benchmark is bought once; later buys only spend the remainder
-    bench_buys = benchmark.trades[benchmark.trades["side"] == "buy"]
-    assert (bench_buys["reason"] == "enter").sum() == 1
+    # SPY is bought once, entirely, and never touched again
+    assert list(benchmark.trades["reason"]) == ["enter"]
+    assert benchmark.monthly["cash"].abs().max() < 1e-6
+    growth = benchmark.monthly["index"].iloc[-1]
+    shares = float(benchmark.trades["shares"].iloc[0])
+    entry = float(benchmark.trades["price"].iloc[0])
+    assert shares == pytest.approx(100_000.0 / entry)
+    assert benchmark.final_value == pytest.approx(100_000.0 * growth)
     assert list(strategy.monthly["date"]) == list(benchmark.monthly["date"])
     assert strategy.monthly["date"].iloc[-1] == pd.Timestamp("2021-06-30")
     assert {"return", "index", "costs"} <= set(strategy.monthly.columns)

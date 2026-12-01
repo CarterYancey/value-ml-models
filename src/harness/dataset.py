@@ -531,6 +531,27 @@ class Dataset:
         self._projections[cols] = projected
         return projected
 
+    def median_frame(self, columns: Sequence[str]) -> pd.DataFrame:
+        """The median-kind rows of a column projection, filtered while
+        reading and not cached: a third of the rows, for callers that
+        build their own frame from them (portfolio.crosssection)."""
+        cols = list(dict.fromkeys(list(SNAPSHOT_KEY) + list(columns)))
+        if self._data is not None:
+            data = self._data
+            return data.loc[data["snapshot_kind"] == "median", cols].copy()
+        frame = pd.read_parquet(
+            self.root / "dataset.parquet",
+            columns=cols,
+            filters=[("snapshot_kind", "==", "median")],
+        )
+        return frame.reset_index(drop=True)
+
+    def release_frames(self) -> None:
+        """Drop the cached column projections. A backtest calls this once
+        its refits are done: each bundle's training frame is over a
+        gigabyte and none is read again."""
+        self._projections.clear()
+
     def _read_columns(self, cols: Sequence[str]) -> pd.DataFrame:
         if self._data is not None:  # already paid for the full load
             return self._data[list(cols)]

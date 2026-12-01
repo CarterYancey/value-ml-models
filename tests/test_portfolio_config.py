@@ -181,3 +181,23 @@ def test_benchmark_expense_hashes_only_when_set():
         BacktestConfig.from_dict(
             _raw(execution={**fee, "benchmark_expense_bps_per_year": -1.0})
         )
+
+
+def test_selling_line_parses_and_hashes_only_when_set():
+    base = BacktestConfig.from_dict(_raw(portfolio={"top_k": 10}))
+    assert base.sell_top_k is None and base.initial_cash == 10_000.0
+    assert "sell_top_k" not in base.canonical_json()
+    wide = BacktestConfig.from_dict(
+        _raw(portfolio={"top_k": 10, "sell_top_k": 30})
+    )
+    assert wide.config_hash != base.config_hash
+    for bad in (10, 5, True, 30.0):
+        with pytest.raises(ConfigError, match="sell_top_k"):
+            BacktestConfig.from_dict(
+                _raw(portfolio={"top_k": 10, "sell_top_k": bad})
+            )
+    with pytest.raises(ConfigError, match="hold_top_k"):
+        BacktestConfig.from_dict(
+            _raw(portfolio={"strategy": "sell_below_criteria", "top_k": 10,
+                            "sell_top_k": 30})
+        )

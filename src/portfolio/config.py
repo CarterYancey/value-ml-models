@@ -95,7 +95,10 @@ class BacktestConfig:
     top_k: int = 25
     weighting: str = "score"
     #: the sum both legs start with; nothing is added later (decision 87)
-    initial_cash: float = 100_000.0
+    initial_cash: float = 10_000.0
+    #: `hold_top_k` only: a holding is kept while among the first this
+    #: many candidates (None = the buying line, `top_k`); decision 89
+    sell_top_k: int | None = None
     #: at most this many of one rebalance's buys may share a value of
     #: `group_column` (None = no cap). A selection rule, like the
     #: investability filter: candidates are walked in score order and a
@@ -286,11 +289,29 @@ class BacktestConfig:
                 "contributions to buy with and was removed with them "
                 "(decision 87); use 'hold_top_k' or 'sell_below_criteria'"
             )
-        initial_cash = float(pf.get("initial_cash", 100_000.0))
+        initial_cash = float(pf.get("initial_cash", 10_000.0))
         if initial_cash <= 0:
             raise ConfigError(
                 f"backtest config {source}: initial_cash must be > 0"
             )
+        sell_top_k = pf.get("sell_top_k")
+        if sell_top_k is not None:
+            if isinstance(sell_top_k, bool) or not isinstance(sell_top_k, int):
+                raise ConfigError(
+                    f"backtest config {source}: sell_top_k must be an "
+                    f"integer, got {sell_top_k!r}"
+                )
+            if strategy != "hold_top_k":
+                raise ConfigError(
+                    f"backtest config {source}: sell_top_k belongs to "
+                    "strategy 'hold_top_k'"
+                )
+            if sell_top_k <= top_k:
+                raise ConfigError(
+                    f"backtest config {source}: sell_top_k must be above "
+                    f"top_k = {top_k}; leave it out to sell at the buying "
+                    "line"
+                )
         max_per_group = pf.get("max_per_group")
         if max_per_group is not None:
             if isinstance(max_per_group, bool) or not isinstance(
@@ -356,6 +377,7 @@ class BacktestConfig:
             top_k=top_k,
             weighting=weighting,
             initial_cash=initial_cash,
+            sell_top_k=sell_top_k,
             max_per_group=max_per_group,
             group_column=group_column,
             cost_bps=cost_bps,
@@ -406,6 +428,8 @@ class BacktestConfig:
             added["benchmark_expense_bps_per_year"] = (
                 self.benchmark_expense_bps_per_year
             )
+        if self.sell_top_k is not None:
+            added["sell_top_k"] = self.sell_top_k
         if self.max_per_group is not None:
             added["max_per_group"] = self.max_per_group
             added["group_column"] = self.group_column

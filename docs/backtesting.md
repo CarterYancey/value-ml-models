@@ -23,7 +23,7 @@ value = 0.2
 strategy = "hold_top_k"
 top_k = 10
 weighting = "equal"
-initial_cash = 100000.0
+initial_cash = 10000.0
 max_per_group = 2
 [execution]
 cost_bps = 35.0
@@ -60,7 +60,11 @@ The parts:
   the cash, and tops up holdings below their target with what is left.
   A holding that stays is never sold or trimmed, so winners drift above
   their weight. With fewer than K picks the weights spread over the
-  picks there are; with none, the portfolio is cash.
+  picks there are; with none, the portfolio is cash. `[portfolio]
+  sell_top_k = 30` is a selling line wider than the buying line: a
+  holding is kept while it is among the month's first 30 candidates. It
+  keeps one of the K places, only the places left are filled, and the
+  group cap counts the whole book.
   `sell_below_criteria` sells any holding that fails the *sell criteria*
   and spreads the proceeds over that month's picks: falling out of the
   top K alone is never a sell there, and a holding whose snapshot aged
@@ -104,8 +108,9 @@ The parts:
 - the simulation window (defaults: buys start at the latest first-fold
   year across the bundles and continue to the price
   panel's end; `[window] start` trims the early thin years);
-- the starting sum, `[portfolio] initial_cash` (default 100,000), the
-  same in both legs. Nothing is added later (decision 87), so a run has
+- the starting sum, `[portfolio] initial_cash` (default 10,000), the
+  same in both legs. The benchmark is bought once, whole, in fractional
+  shares, and never traded again. Nothing is added later (decision 87), so a run has
   one return and the CAGR ranks the legs as the final value does. The
   last valuation date does not trade. Configs with `monthly_cash`,
   `deposit_growth_per_year` or `strategy = "buy_and_hold"` are refused:

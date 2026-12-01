@@ -193,6 +193,24 @@ class CandidateFeed:
         return priced, held_review, diagnostics
 
 
+def _cross_section_columns(
+    config: BacktestConfig, model_set: ModelSet
+) -> set[str]:
+    """Every column a run reads off the cross-section: the bundles'
+    inputs, all filters, the group column, and the two size columns."""
+    return (
+        {c for b in model_set.bundles for c in b.feature_columns}
+        | {
+            f.column
+            for f in (
+                *config.filters, *config.investability,
+                *(config.sell_filters or ()),
+            )
+        }
+        | {config.group_column, SIZE_COLUMN, "log_marketcap"}
+    )
+
+
 def _derive_window(
     config: BacktestConfig, model_set: ModelSet, panel: PricePanel
 ) -> tuple[list[int], date, date, date]:
@@ -285,6 +303,7 @@ def run_backtest(
             config.label_lag_days,
             refit_cache_dir=refit_cache_dir,
         )
+        dataset.release_frames()
         buy_dates = panel.month_first_trading_days(start, buy_end)
         if not buy_dates:
             raise DatasetValidationError(
@@ -314,7 +333,7 @@ def run_backtest(
 
         strategy = build_strategy(
             config.strategy, config.top_k, config.weighting,
-            config.max_per_group,
+            config.max_per_group, config.sell_top_k,
         )
         sells = getattr(strategy, "uses_sell_criteria", False)
         if config.has_sell_criteria and not sells:
@@ -325,7 +344,10 @@ def run_backtest(
             )
         stock_source = stock_price_source(panel)
         feed = CandidateFeed(
-            CrossSectionBuilder(dataset, config.max_staleness_days),
+            CrossSectionBuilder(
+                dataset, config.max_staleness_days,
+                _cross_section_columns(config, model_set),
+            ),
             model_set,
             config,
             stock_source,
@@ -363,14 +385,16 @@ def run_backtest(
 
         benchmark_result = run_simulation(
             dates=dates,
-            rebalance_dates=set(buy_dates),
+            # bought once, in full, and held: what the starting sum would
+            # have become in the index, with nothing traded afterwards
+            rebalance_dates={buy_dates[0]},
             initial_cash=config.initial_cash,
             price_source=bench_source,
             strategy=BuyAndHoldTopK(top_k=1, weighting="equal"),
             candidates_fn=bench_candidates,
             cost_bps=config.benchmark_cost_bps,
             delist_after_days=config.delist_after_days,
-            fractional_shares=config.fractional_shares,
+            fractional_shares=True,
         )
 
         # every artifact is stamped with the config hash: reruns of an
