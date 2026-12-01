@@ -1,0 +1,38 @@
+# Decision 89 of docs/notes/2026-11-26-decisions.md (2026-12-01): the
+# reference portfolios under the template of decision 87. The arms, the
+# reading rule and the predictions (89.6) were written before the runs.
+name = "bt89_c_n50_l500_from200510"
+dataset_version = "dataset_v1.5.1"
+prices_version = "prices_v1.0"
+bundles = [
+    "experiments/models/forest_nonloser_dd30_3y_v151_3ae9c4fdd685",
+    "experiments/models/factor_mom_12_2_3y_v151_14024723ce51",
+    "experiments/models/factor_roc_greenblatt_3y_v151_05dc2c455efc",
+]
+[signal]
+combine = "mean_rank"
+max_staleness_days = 200
+model_update = "refit"
+label_lag_days = 45
+[[investability]]
+column = "dollar_volume_3m_rank"
+op = ">="
+value = 0.2
+[portfolio]
+strategy = "hold_top_k"
+top_k = 50
+weighting = "equal"
+initial_cash = 10000.0
+sell_top_k = 500
+max_per_group = 10
+group_column = "sector"
+[execution]
+cost_bps = 35.0
+benchmark_cost_bps = 0.0
+max_quote_age_days = 3
+delist_after_days = 30
+fractional_shares = true
+[window]
+start = 2005-10-01
+end = 2026-08-21
+valuation_end = 2026-08-21
