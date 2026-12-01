@@ -7,6 +7,7 @@ import json
 
 import numpy as np
 
+from pathlib import Path
 import pandas as pd
 import pytest
 
@@ -731,3 +732,37 @@ def test_reference_table_sets_the_buys_beside_their_candidates():
         row["vs_candidates"]
     )
     assert reference_table(buys.iloc[:0], cand, 3).empty
+
+
+def test_contributions_backtest_end_to_end(
+    data_root, prices_dir, wf_bundle_dir, tmp_path
+):
+    """Decision 91: a config of the old template still runs, with its own
+    returns under their own ledger names."""
+    config = _bt_config(
+        wf_bundle_dir,
+        name="bt_deposits",
+        portfolio={"strategy": "buy_and_hold", "top_k": 2,
+                   "weighting": "equal", "monthly_cash": 1000.0},
+    )
+    results = tmp_path / "results.csv"
+    summary = run_backtest(
+        config,
+        data_root=data_root,
+        results_path=results,
+        reports_dir=tmp_path / "reports",
+        refit_cache_dir=tmp_path / "refits",
+    )
+    strategy, benchmark = (
+        summary["strategy_result"], summary["benchmark_result"]
+    )
+    assert strategy.total_deposits == benchmark.total_deposits > 1000.0
+    assert len(benchmark.trades) > 1  # each deposit buys the benchmark
+    assert set(strategy.trades["side"]) <= {"buy", "sell"}
+    assert "enter" in set(strategy.trades["reason"])
+    metrics = json.loads(pd.read_csv(results).iloc[-1]["metrics_json"])
+    assert {"mwr_annualized", "twr_cagr", "deposits"} <= set(metrics)
+    assert "cagr" not in metrics and "cagr_to_2020" not in metrics
+    report = Path(summary["report_path"]).read_text()
+    assert "## Final value under other deposit schedules" in report
+    assert "receive nothing more" not in report

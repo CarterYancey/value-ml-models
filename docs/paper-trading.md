@@ -3,8 +3,8 @@
 What is carried forward to paper trading, how to produce each month's
 list, and how the record will be read. Decisions 24 (the candidate), 25
 (the floor), 28 to 36 of the
-[first decision log](notes/2026-09-29-decisions.md), 87 and 88 of the
-[second](notes/2026-11-26-decisions.md). Evidence:
+[first decision log](notes/2026-09-29-decisions.md), 87 and 88 of
+[2026-12-01](notes/2026-12-01-decisions.md). Evidence:
 [backtests to 2023](notes/2026-09-30-backtests.md),
 [the run to 2026](notes/2026-10-01-out-of-sample.md),
 [same-size peers and large caps](notes/2026-10-01-large-caps.md).

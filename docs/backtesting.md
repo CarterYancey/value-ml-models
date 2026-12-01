@@ -112,11 +112,22 @@ The parts:
   same in both legs. The benchmark is bought once, whole, in fractional
   shares, and never traded again. Nothing is added later (decision 87), so a run has
   one return and the CAGR ranks the legs as the final value does. The
-  last valuation date does not trade. Configs with `monthly_cash`,
-  `deposit_growth_per_year` or `strategy = "buy_and_hold"` are refused:
-  they were written for the old template, whose reports had deposits and
-  a money-weighted `cagr` and are not comparable with a new one. Copy
-  such a config under a new name to run it again;
+  last valuation date does not trade;
+- optional contributions, `[portfolio] monthly_cash` (default 0, the
+  template of record): a deposit on every rebalance date, in both legs,
+  alone or on top of `initial_cash` (a config that states `monthly_cash`
+  and no `initial_cash` starts with no sum, as configs written before
+  decision 87 did). `[window] deposit_growth_per_year` grows it. With
+  deposits the engine keeps the accounting of the old template: each
+  deposit buys the benchmark, the last date trades, every buy counts in
+  the buy tables, `cagr` in the report is money-weighted (XIRR) with the
+  time-weighted return beside it, the ledger columns are
+  `mwr_annualized` and `twr_cagr`, and a run without a starting sum
+  reports its final value under other deposit schedules. `strategy =
+  "buy_and_hold"` (buy the month's picks, never sell) is meant for such
+  a run; from a starting sum alone it buys the first month's picks and
+  afterwards only reinvests delisting proceeds. A run with deposits is
+  never compared with one without (decisions 87 and 91);
 - an optional expense ratio on the benchmark, `[execution]
   benchmark_expense_bps_per_year` (default 0): the benchmark's price
   series is scaled down by that yearly rate, so the comparison is with

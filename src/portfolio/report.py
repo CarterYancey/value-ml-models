@@ -3,7 +3,7 @@
 Reporting rules carried over from the evaluation harness: era-sliced
 (per-year) results always accompany pooled numbers, crash years are
 tagged inline, the benchmark comparison starts from the same sum under
-the same accounting, and the provenance appendix cites the fold
+the same accounting (and the same deposits, if any), and the provenance appendix cites the fold
 definitions, every bundle's identity, and the number of backtest
 configurations tried against this dataset+prices pair.
 """
@@ -35,10 +35,43 @@ _DAYS_PER_YEAR = 365.25
 # ------------------------------------------------------------------ metrics
 
 
+def xirr(cashflows: list[tuple[pd.Timestamp, float]]) -> float | None:
+    """Annualized money-weighted return of dated cashflows (deposits
+    negative, terminal value positive), by bisection on the annual rate.
+    None when undefined (no flows, no sign change)."""
+    flows = [(pd.Timestamp(d), float(a)) for d, a in cashflows if a != 0.0]
+    if len(flows) < 2:
+        return None
+    t0 = min(d for d, _ in flows)
+
+    def npv(rate: float) -> float:
+        return sum(
+            a / (1.0 + rate) ** ((d - t0).days / _DAYS_PER_YEAR)
+            for d, a in flows
+        )
+
+    lo, hi = -0.9999, 10.0
+    f_lo, f_hi = npv(lo), npv(hi)
+    if f_lo * f_hi > 0:
+        return None
+    for _ in range(200):
+        mid = (lo + hi) / 2.0
+        f_mid = npv(mid)
+        if abs(f_mid) < 1e-9:
+            return mid
+        if f_lo * f_mid <= 0:
+            hi, f_hi = mid, f_mid
+        else:
+            lo, f_lo = mid, f_mid
+    return (lo + hi) / 2.0
+
+
 def cagr(monthly: pd.DataFrame) -> float | None:
-    """Annual growth of the portfolio over the simulation: the metric of
-    record. With one starting sum and no later flows it ranks two legs
-    exactly as their final values do (decision 87)."""
+    """Annual growth of the value index over the simulation. With one
+    starting sum and no later flows it is the metric of record and ranks
+    two legs exactly as their final values do (decision 87). With
+    deposits it is the time-weighted return, and the CAGR of record is
+    the money-weighted one (`xirr`, decision 72)."""
     if len(monthly) < 2:
         return None
     days = (monthly["date"].iloc[-1] - monthly["date"].iloc[0]).days
@@ -104,14 +137,17 @@ def period_table(
     return pd.DataFrame(rows)
 
 
-def entry_buys(trades: pd.DataFrame) -> pd.DataFrame:
+def entry_buys(
+    trades: pd.DataFrame, every_buy: bool = False
+) -> pd.DataFrame:
     """The buys that opened a position. A top-up of a stock already held
     is not a new selection, so the tables that read the selection leave
-    it out."""
+    it out. With deposits (`every_buy`) each month's money buys the
+    month's picks and every buy is a selection, as in the old template."""
     if trades.empty:
         return trades
     buys = trades[trades["side"] == "buy"]
-    if "reason" in buys.columns:
+    if "reason" in buys.columns and not every_buy:
         buys = buys[buys["reason"] != TOP_UP]
     return buys
 
@@ -146,7 +182,9 @@ def yearly_table(
     buys = pd.Series(dtype=float)
     scores = pd.Series(dtype=float)
     if not strategy.trades.empty:
-        buy_rows = entry_buys(strategy.trades)
+        buy_rows = entry_buys(
+            strategy.trades, strategy.has_contributions
+        )
         if not buy_rows.empty:
             buys = buy_rows.groupby(buy_rows["date"].dt.year)["asset"].count()
             scores = buy_rows.groupby(buy_rows["date"].dt.year)[
@@ -177,6 +215,7 @@ def yearly_table(
 
 def group_tables(
     trades: pd.DataFrame,
+    every_buy: bool = False,
 ) -> tuple[pd.DataFrame, pd.DataFrame] | None:
     """What was bought, by the candidates' `group` (the sector unless
     the config names another column): the share of buys per group over
@@ -186,7 +225,7 @@ def group_tables(
     not."""
     if trades.empty or "group" not in trades.columns:
         return None
-    buys = entry_buys(trades).copy()
+    buys = entry_buys(trades, every_buy).copy()
     if buys.empty:
         return None
     buys["group"] = (
@@ -317,6 +356,7 @@ def buy_outcomes(
     valuation_end,
     horizons: tuple[int, ...] = BUY_OUTCOME_HORIZONS,
     early_exit_days: int = 30,
+    every_buy: bool = False,
 ) -> pd.DataFrame:
     """What each buy went on to do, from the price panel: one row per
     buy with, per horizon H, its annualized return over the H years
@@ -333,7 +373,7 @@ def buy_outcomes(
         columns += [f"return_{h}y", f"excess_{h}y", f"early_exit_{h}y"]
     if trades.empty:
         return pd.DataFrame(columns=columns)
-    buys = entry_buys(trades)
+    buys = entry_buys(trades, every_buy)
     if buys.empty:
         return pd.DataFrame(columns=columns)
     frame = pd.DataFrame(
@@ -537,16 +577,31 @@ def headline_table(
 ) -> pd.DataFrame:
     """The headline of a backtest, one row per leg.
 
-    `cagr` is the metric of record: one sum invested at the start, so it
-    ranks the legs as the final value does (decision 87)."""
+    `cagr` is the metric of record. With one starting sum it is the
+    annual growth of that sum, which ranks the legs as the final value
+    does (decision 87). With deposits it is their money-weighted growth
+    into the final value (decision 72), the money put in and the profit
+    are shown, and the time-weighted return stands beside it as `twr`."""
 
     def row(name: str, result: SimulationResult) -> dict:
+        if not result.has_contributions:
+            return {
+                "leg": name,
+                "initial_cash": result.initial_cash,
+                "final_value": result.final_value,
+                "cagr": cagr(result.monthly),
+                "max_drawdown": max_drawdown(result.monthly["index"]),
+                "costs_paid": result.total_costs,
+            }
+        paid_in = result.initial_cash + result.total_deposits
         return {
             "leg": name,
-            "initial_cash": result.initial_cash,
+            "deposits": paid_in,
             "final_value": result.final_value,
-            "cagr": cagr(result.monthly),
+            "profit": result.final_value - paid_in,
+            "cagr": xirr(result.cashflows),
             "max_drawdown": max_drawdown(result.monthly["index"]),
+            "twr": cagr(result.monthly),
             "costs_paid": result.total_costs,
         }
 
@@ -634,6 +689,7 @@ def write_backtest_report(
     artifacts: dict,
     buy_outcome_frame: pd.DataFrame | None = None,
     candidate_outcome_frame: pd.DataFrame | None = None,
+    schedule_table: pd.DataFrame | None = None,
 ) -> Path:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -643,10 +699,15 @@ def write_backtest_report(
 
     headline = headline_table(strategy_result, benchmark_result)
     headline_view = headline.copy()
-    for col in ("cagr", "max_drawdown"):
+    for col in headline_view.columns.intersection(
+        ["cagr", "max_drawdown", "twr"]
+    ):
         headline_view[col] = headline_view[col].map(_pct)
-    for col in ("initial_cash", "final_value", "costs_paid"):
+    for col in headline_view.columns.intersection(
+        ["initial_cash", "deposits", "final_value", "profit", "costs_paid"]
+    ):
         headline_view[col] = headline_view[col].map(_money)
+    contributes = strategy_result.has_contributions
 
     yearly = yearly_table(strategy_result, benchmark_result)
     yearly_view = yearly.copy()
@@ -674,7 +735,7 @@ def write_backtest_report(
         )
 
     group_lines = []
-    grouped = group_tables(strategy_result.trades)
+    grouped = group_tables(strategy_result.trades, contributes)
     if grouped is not None:
         overall, by_year = grouped
         overall_view = overall.copy()
@@ -715,8 +776,10 @@ def write_backtest_report(
             "at the final print and the proceeds ride the benchmark to "
             "the horizon, as a portfolio reinvests what an acquisition "
             "pays out). `n` counts the buys whose horizon ends inside "
-            "the valuation window. One buy that opened a position, one "
-            "vote, no costs, and read to the horizon whether or not the "
+            "the valuation window. "
+            + ("One buy, one " if contributes
+               else "One buy that opened a position, one ")
+            + "vote, no costs, and read to the horizon whether or not the "
             "portfolio held it that long: this reads the selection, "
             "where the headline reads the portfolio.",
             "",
@@ -926,10 +989,29 @@ def write_backtest_report(
         f"trade years past a bundle's walk-forward folds are served by "
         f"`model_update = \"{config.model_update}\"` (see the bundle "
         "list below)",
-        f"- both legs start with {_money(config.initial_cash)} on the "
-        "first trading day and receive nothing more; the strategy trades "
-        "on the first trading day of each month, the benchmark is bought "
-        "once, in fractional shares, and held",
+        (
+            f"- deposits: {_money(config.monthly_cash)} on the first "
+            "trading day of each month"
+            + (
+                f", growing {config.deposit_growth_per_year:.1%} a year "
+                "from the first buy date"
+                if config.deposit_growth_per_year
+                else ""
+            )
+            + (
+                f", on top of a starting sum of {_money(config.initial_cash)}"
+                if config.initial_cash
+                else ""
+            )
+            + ", identically into both legs"
+        )
+        if contributes
+        else (
+            f"- both legs start with {_money(config.initial_cash)} on the "
+            "first trading day and receive nothing more; the strategy "
+            "trades on the first trading day of each month, the benchmark "
+            "is bought once, in fractional shares, and held"
+        ),
         "",
         "**These are simulated, cost-adjusted paper results under the "
         "assumptions below — not live performance.** Scores come from "
@@ -941,10 +1023,20 @@ def write_backtest_report(
         "",
         _table(headline_view),
         "",
-        "`cagr` is the annual growth of the starting sum into the final "
-        "value, the metric of record. Not comparable with reports written "
-        "before decision 87, whose legs received monthly deposits and "
-        "whose `cagr` was money-weighted.",
+        (
+            "`cagr` is the money-weighted annual growth rate of the "
+            "deposits into the final value (XIRR); `twr` is the "
+            "time-weighted return, the growth of one unit held from the "
+            "first day. Not comparable with a run without contributions, "
+            "the template of record (decisions 87 and 91)."
+        )
+        if contributes
+        else (
+            "`cagr` is the annual growth of the starting sum into the "
+            "final value, the metric of record. Not comparable with a run "
+            "that receives deposits (every report written before decision "
+            "87), whose `cagr` is money-weighted."
+        ),
         "",
         "## By period",
         "",
@@ -954,6 +1046,12 @@ def write_backtest_report(
         f"{JUDGED_THROUGH + 1}. A portfolio is judged on the years through "
         f"{JUDGED_THROUGH}; the later years are context (decision 85.1).",
         "",
+        *(
+            ["The returns of this table are time-weighted.", ""]
+            if contributes
+            else []
+        ),
+        *_schedule_lines(schedule_table),
         "## Per-year results (era slice)",
         "",
         _table(yearly_view),
@@ -1079,3 +1177,100 @@ def write_backtest_report(
     ]
     path.write_text("\n".join(line for line in lines if line is not None))
     return path
+
+
+# ------------------------------------------------- deposit schedules (84)
+
+DEPOSIT_SCHEDULES = (
+    ("flat", "flat, the run's own schedule"),
+    ("growing_3pct", "growing 3% a year"),
+    ("growing_6pct", "growing 6% a year"),
+    ("lump_sum", "all of it on the first buy date"),
+    ("front_three_quarters", "flat over the first three quarters of the buy dates, nothing after"),
+)
+
+
+def _schedule_weights(key: str, buy_dates: pd.DatetimeIndex) -> np.ndarray:
+    n = len(buy_dates)
+    years = (buy_dates - buy_dates[0]).days.to_numpy() / 365.25
+    if key == "flat":
+        return np.ones(n)
+    if key == "growing_3pct":
+        return 1.03 ** years
+    if key == "growing_6pct":
+        return 1.06 ** years
+    if key == "lump_sum":
+        w = np.zeros(n)
+        w[0] = 1.0
+        return w
+    if key == "front_three_quarters":
+        w = np.zeros(n)
+        w[: max(1, int(round(0.75 * n)))] = 1.0
+        return w
+    raise KeyError(key)
+
+
+def schedule_final_value(result: SimulationResult, key: str) -> float:
+    """The final value the leg would have reached under another deposit
+    schedule with the same total, from its time-weighted path: a deposit
+    made on a buy date grows by the ratio of the final index to the index
+    on that date. Exact when trades scale with the account (fractional
+    shares, proportional costs) except for the cost of a buy made on the
+    last valuation date, which the index has not yet absorbed; within the
+    cash remainder as well for whole-share runs."""
+    m = result.monthly
+    buys = m[m["deposit"] > 0]
+    if buys.empty:
+        return float(result.final_value)
+    dates = pd.DatetimeIndex(pd.to_datetime(buys["date"]))
+    w = _schedule_weights(key, dates)
+    deposits = w * float(result.total_deposits) / w.sum()
+    idx = buys["index"].to_numpy(dtype=float)
+    final_idx = float(m["index"].iloc[-1])
+    return float(np.sum(deposits * final_idx / idx))
+
+
+def deposit_schedule_table(
+    strategy: SimulationResult, benchmark: SimulationResult
+) -> pd.DataFrame:
+    """Final values of both legs under the schedules of
+    `DEPOSIT_SCHEDULES`, each totalling the run's deposits (decision 84):
+    one schedule's final value is never the result on its own."""
+    rows = []
+    for key, label in DEPOSIT_SCHEDULES:
+        s_val = schedule_final_value(strategy, key)
+        b_val = schedule_final_value(benchmark, key)
+        rows.append(
+            {
+                "key": key,
+                "schedule": label,
+                "strategy": s_val,
+                "benchmark": b_val,
+                "ratio": (s_val / b_val) if b_val else float("nan"),
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+def _schedule_lines(table: pd.DataFrame | None) -> list[str]:
+    if table is None or table.empty:
+        return []
+    view = table.drop(columns=["key"]).copy()
+    view["strategy"] = view["strategy"].map(_money)
+    view["benchmark"] = view["benchmark"].map(_money)
+    view["ratio"] = view["ratio"].map(lambda v: f"{v:.3f}")
+    return [
+        "## Final value under other deposit schedules",
+        "",
+        _table(view),
+        "",
+        "Each schedule deposits the same total as the run, on the same "
+        "buy dates, and each leg's final value is read off its own "
+        "time-weighted path (a deposit grows by the ratio of the final "
+        "index to the index on its date). The flat row reproduces the "
+        "headline up to the whole-share cash remainder. The ranking of "
+        "the legs can depend on when the money arrives: the headline's "
+        "final value is one schedule's answer, not the portfolio's "
+        "(decision 84).",
+        "",
+    ]

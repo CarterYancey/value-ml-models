@@ -23,8 +23,9 @@ invariants below are this repo's equivalents.
   Carter. Rewritten at the end of every session.
 - **docs/decisions.md** — every decision still in force, grouped by
   subject, with links to the numbered decision log
-  (`docs/notes/*-decisions.md`). Updated in the commit that logs a
-  decision.
+  (`docs/notes/<date>-decisions.md`, the date being the day the
+  decision is made: never append to an earlier day's file). Updated in
+  the commit that logs a decision.
 - **TODO.md** — the backlog of code and tooling still to build, and the
   outstanding upstream requests. Not a research plan.
 - **docs/logbook.md** — what was done, newest first, one short entry
