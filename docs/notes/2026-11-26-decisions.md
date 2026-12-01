@@ -1602,3 +1602,56 @@ bought once and never sold or rebalanced.
 7. **A first run measures memory and time** before the chain starts. Not
    done: no holdout look, no deployment, no promotion before the seeds
    are read.
+
+### 90. The grid of decision 89 read once, and the runs that test what it seems to say
+
+*What happened (2026-12-01).* The 30 runs completed. Read on 2005 to
+2020 at seed 23 (SPY 9.41%, worst drawdown -52.9%): the candidate at the
+exact line earned 6.3% (N = 10), 8.4% (20), 9.6% (30) and 10.8% (50);
+at 10N it earned 10.2%, 12.0%, 11.8% and 13.3%. The rule of 89.4 carries
+10N for C (mean 11.8% against 8.8% at N and 10.4% at 3N), line 200 for
+E10, and 2N for E11. C's N = 10, line 600 arm earned 17.0%, five points
+above any other C arm. A replay found that SHW, IDXX and DPZ made
+about half of its gain, and that E11 at N = 25 reached 46% of the
+portfolio in one stock, with Apple its largest gainer. Looking at those
+figures is what prompted items 2 and 3, so they are tests of a reading
+already formed.
+
+*Checked first.* The first run was replayed from its trade log and the
+raw price panel without the engine: the same final value to the cent,
+fills at the panel's prices, and all 1,342 buys of the old v1.5.1 run to
+2020 in the new book on the same dates. The low exact-line figure is not
+an engine fault. A read of its entries: behind SPY by 0.4 and 0.5 points
+after 1 and 3 months, ahead by 0.4, 1.9 and 6.8 after 6, 12 and 36
+(total return, not a year; 2005 to 2020). Hypothesis: the ranking pays
+at the horizon it was trained on, and the exact line sells before that.
+
+*Decided, before these runs:*
+
+1. **Seeds 232 and 1776** of the forest on `dataset_v1.5.1`, for C at
+   all four N at lines N and 10N and at N = 10, line 600; E10 at 50 and
+   200; E11 at N = 50 (50, 100) and N = 25 (25, 50). 30 runs.
+2. **The start month.** A slow portfolio keeps the list of the month it
+   began in. Starts on 2005-04-01, 2005-07-01, 2005-10-01 and 2006-01-01
+   for C (N = 10 at 100 and 600, 20 at 200, 30 at 300, 50 at 500), E10 at
+   200, E11 (50 at 100, 25 at 50), the forest at N = 10 line 30, and E1.
+   40 runs. Each is read as excess CAGR over SPY from the same start to
+   the end of 2020. The spread over starts is the noise a single start
+   carries.
+3. **The limit of the trend.** C at line 10000 (a holding is sold only
+   when it stops being a candidate) for all four N, and line 600 for N =
+   20, 30, 50. 7 runs. If "hold on longer" is the whole gain, the limit
+   equals the best line and the selling rule adds nothing: the result is
+   the 2005 list, held.
+4. **Predictions.** (a) The seed spread is under 1 point a year for E10
+   and E11 and 1 to 3 points for C at N = 10. (b) Over starts, C at N =
+   10 line 600 ranges over 5 points a year or more and its mean excess
+   falls below +5 (seed 23, first start: +7.6). (c) C at N = 50 line 500
+   ranges less than 2 points and stays ahead of SPY at every start. (d)
+   The limit is below line 10N at N = 50 and above it at N = 10, at high
+   concentration. (e) E1's excess stays about +1. Rival to (c): the first
+   start was lucky and the mean excess is near zero.
+5. **The count.** With these, 107 configurations of this template have
+   been tried on 2005 to 2020. No arm may be called a winner on its
+   best cell; what is carried is the mean over starts and seeds. 2021 to
+   2026 still chooses nothing.
